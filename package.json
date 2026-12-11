@@ -1,0 +1,13 @@
+{
+  "name": "dinodav",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jeu-concours interne : course du bureau au stade, classement et tirage au sort",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

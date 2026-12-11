@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Jeu-concours</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a href="#" data-go="home" class="brand">⚽ <span data-theme="contestName"></span></a>
+    <nav><a href="#" data-go="board">Classement</a></nav>
+  </header>
+
+  <!-- Accueil -->
+  <section id="home" class="screen active">
+    <p class="kicker" data-theme="company"></p>
+    <h1><span data-theme="contestName"></span><br><span class="accent">Cours jusqu'au stade&nbsp;!</span></h1>
+    <p class="lead">Le match va commencer et tu es encore au bureau&nbsp;! Traverse la ville,
+      évite les obstacles, ramasse un maximum de billets et grimpe au classement.</p>
+    <div class="prize">
+      <span class="prize-label">🎟 À gagner</span>
+      <strong data-theme="prize"></strong>
+      <span class="muted" data-theme="endText"></span>
+    </div>
+    <ul class="rules">
+      <li><kbd>Espace</kbd> / <kbd>↑</kbd> / tap : sauter (double saut possible)</li>
+      <li>Maintiens pour sauter plus haut</li>
+      <li>3 vies · une chute dans un trou = fin de partie</li>
+      <li><kbd>P</kbd> : pause</li>
+    </ul>
+    <button class="btn" id="play">Jouer</button>
+    <p class="error" id="home-error" hidden></p>
+    <h2>Top 5</h2>
+    <ol class="board" id="top5"></ol>
+  </section>
+
+  <!-- Partie en cours -->
+  <section id="play-screen" class="screen">
+    <div id="game"></div>
+    <button class="btn small ghost" id="pause-btn">Pause</button>
+    <div class="overlay" id="pause" hidden>
+      <p>Pause</p>
+      <button class="btn" id="resume">Reprendre</button>
+    </div>
+  </section>
+
+  <!-- Fin de partie -->
+  <section id="end" class="screen">
+    <h1>Partie terminée</h1>
+    <p class="big"><span id="end-score">0</span> pts</p>
+    <p class="muted" id="end-detail"></p>
+    <p id="end-rank" class="accent"></p>
+
+    <form id="register">
+      <p>Enregistre ton score pour participer au tirage au sort :</p>
+      <label>Pseudo <input name="pseudo" maxlength="20" required autocomplete="nickname"></label>
+      <label>E-mail pro <input name="email" type="email" required autocomplete="email"></label>
+      <button class="btn" type="submit">Enregistrer mon score</button>
+      <p class="error" id="register-error" hidden></p>
+    </form>
+    <p id="registered" class="accent" hidden></p>
+
+    <div class="row">
+      <button class="btn" id="replay">Rejouer</button>
+      <button class="btn ghost" data-go="board">Classement</button>
+    </div>
+  </section>
+
+  <!-- Classement -->
+  <section id="board" class="screen">
+    <h1>Classement</h1>
+    <ol class="board" id="board-list"></ol>
+    <div class="row">
+      <button class="btn small ghost" id="prev">←</button>
+      <span id="page-info"></span>
+      <button class="btn small ghost" id="next">→</button>
+    </div>
+    <button class="btn" data-go="home">Retour</button>
+  </section>
+
+  <footer><span data-theme="company"></span> · Jeu interne · <a href="reglement.html">Règlement</a></footer>
+
+  <script src="theme.js"></script>
+  <script src="vendor/phaser.min.js"></script>
+  <script src="game.js"></script>
+  <script src="theme-apply.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

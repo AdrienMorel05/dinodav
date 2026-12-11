@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin · Tirage au sort</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+  <script src="theme-apply.js" defer></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+    th, td { padding: 8px; border-bottom: 1px solid #ffffff14; text-align: left; }
+    .winner { background: #ffc93c22; }
+  </style>
+</head>
+<body>
+  <section class="screen active">
+    <h1>Tirage au sort</h1>
+    <form id="f">
+      <label>Clé admin <input name="key" type="password" required></label>
+      <label>Nombre de gagnants <input name="winners" type="number" min="1" value="1"></label>
+      <label>Score minimum (0 = tous) <input name="minScore" type="number" min="0" value="0"></label>
+      <label>Seulement parmi le top N (0 = tous) <input name="top" type="number" min="0" value="0"></label>
+      <div class="row">
+        <button class="btn ghost small" type="button" id="list">Voir les participants</button>
+        <button class="btn small" type="submit">Lancer le tirage</button>
+      </div>
+      <p class="error" id="err" hidden></p>
+    </form>
+    <div id="out" style="width:100%"></div>
+  </section>
+  <script>
+    const f = document.getElementById('f');
+    const out = document.getElementById('out');
+    const err = document.getElementById('err');
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    const table = (rows, winners = []) => `<table><tr><th>Pseudo</th><th>E-mail</th><th>Meilleur score</th><th>Parties</th></tr>${
+      rows.map((p) => `<tr class="${winners.includes(p.email) ? 'winner' : ''}"><td>${esc(p.pseudo)}</td><td>${esc(p.email)}</td><td>${p.best}</td><td>${p.games}</td></tr>`).join('')}</table>`;
+
+    async function call(method, path, body) {
+      err.hidden = true;
+      const res = await fetch(`${path}?key=${encodeURIComponent(f.key.value)}`, {
+        method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) { err.textContent = data.message; err.hidden = false; throw new Error(data.message); }
+      return data;
+    }
+    document.getElementById('list').onclick = async () => {
+      const d = await call('GET', '/api/admin/participants');
+      out.innerHTML = `<h2>${d.participants.length} participant(s)</h2>` + table(d.participants);
+    };
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      if (!confirm('Lancer le tirage ? Il sera enregistré.')) return;
+      const d = await call('POST', '/api/admin/tirage', {
+        winners: +f.winners.value, minScore: +f.minScore.value, top: +f.top.value,
+      });
+      out.innerHTML = `<h2>🎉 ${d.winners.length} gagnant(s) parmi ${d.poolSize}</h2><p class="muted">Tirage du ${new Date(d.at).toLocaleString('fr-FR')}</p>` + table(d.winners, d.winners.map((w) => w.email));
+    };
+  </script>
+</body>
+</html>

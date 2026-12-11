@@ -1,0 +1,88 @@
+:root {
+  --bg: #0b1220;
+  --panel: #16213e;
+  --text: #f4f4f8;
+  --muted: #9aa3b8;
+  --accent: #ffc93c;
+  --danger: #e94560;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex; flex-direction: column; min-height: 100dvh;
+}
+a { color: inherit; }
+.top {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 20px; border-bottom: 1px solid #ffffff14;
+}
+.brand { font-weight: 700; text-decoration: none; }
+nav a { text-decoration: none; color: var(--muted); }
+nav a:hover { color: var(--text); }
+
+.screen { display: none; flex: 1; flex-direction: column; align-items: center; text-align: center;
+  padding: 32px 16px; max-width: 760px; margin: 0 auto; width: 100%; }
+.screen.active { display: flex; }
+#play-screen { max-width: 1100px; padding: 12px; position: relative; }
+
+h1 { font-size: clamp(28px, 6vw, 52px); line-height: 1.05; margin: 0 0 16px; text-transform: uppercase; }
+h2 { margin-top: 40px; text-transform: uppercase; font-size: 20px; color: var(--accent); }
+.accent { color: var(--accent); }
+.lead { color: var(--muted); max-width: 520px; line-height: 1.5; }
+.muted { color: var(--muted); }
+.big { font-size: 56px; font-weight: 800; margin: 8px 0; color: var(--accent); }
+
+.rules { list-style: none; padding: 0; color: var(--muted); line-height: 1.9; }
+kbd { background: var(--panel); border: 1px solid #ffffff26; border-radius: 4px; padding: 1px 6px; color: var(--text); font-size: 0.9em; }
+
+.btn {
+  background: var(--accent); color: #1a1a1a; border: 0; border-radius: 10px;
+  padding: 14px 32px; font-size: 18px; font-weight: 700; cursor: pointer; margin: 8px;
+  text-transform: uppercase; letter-spacing: 0.03em;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: 0.5; cursor: wait; }
+.btn.ghost { background: transparent; color: var(--text); border: 2px solid #ffffff40; }
+.btn.small { padding: 8px 16px; font-size: 14px; }
+.row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.error { color: var(--danger); }
+
+#game { width: 100%; aspect-ratio: 16 / 9; max-height: calc(100dvh - 140px); touch-action: none; user-select: none; }
+#game canvas { border-radius: 12px; }
+#pause-btn { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); }
+.overlay {
+  position: absolute; inset: 12px; background: #000a; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 32px; font-weight: 800;
+}
+.overlay[hidden] { display: none; }
+
+form { background: var(--panel); border-radius: 12px; padding: 20px; width: 100%; max-width: 420px;
+  display: flex; flex-direction: column; gap: 12px; text-align: left; margin-top: 16px; }
+form p { margin: 0; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+input { padding: 12px; border-radius: 8px; border: 1px solid #ffffff26; background: var(--bg); color: var(--text); font-size: 16px; }
+
+.board { list-style: none; padding: 0; width: 100%; max-width: 480px; margin: 0; }
+.board li { display: flex; gap: 12px; padding: 12px 16px; border-bottom: 2px solid #ffffff14; font-weight: 700; }
+.board li .rank { width: 32px; color: var(--muted); }
+.board li .name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board li.me { color: var(--accent); }
+.board .empty { color: var(--muted); justify-content: center; font-weight: 400; }
+
+footer { text-align: center; padding: 16px; color: var(--muted); font-size: 12px; }
+
+/* ----- Thème ----- */
+.kicker { text-transform: uppercase; letter-spacing: 0.2em; font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.prize {
+  display: flex; flex-direction: column; gap: 6px; margin: 8px 0 20px; padding: 16px 24px;
+  border: 2px solid var(--accent); border-radius: 12px; background: var(--primary);
+  background: color-mix(in srgb, var(--primary) 35%, transparent); max-width: 520px;
+}
+.prize-label { text-transform: uppercase; font-size: 12px; letter-spacing: 0.15em; color: var(--accent); font-weight: 700; }
+.prize strong { font-size: 18px; }
+.prize .muted { font-size: 13px; }
+.top { border-bottom: 3px solid var(--primary); }
+.btn.ghost { border-color: var(--primary); }
