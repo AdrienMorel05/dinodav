@@ -4,10 +4,10 @@
  * ================================================================ */
 window.THEME = {
   company: 'Davidson SI Nord',
-  contestName: 'Le Rush du Match',
+  contestName: 'Dav Rush',
   prize: '[X] places pour le match [Équipe A] – [Équipe B] au stade Pierre-Mauroy le [date]',
   endText: 'Tirage au sort le [date] parmi tous les participants inscrits.',
-  logo: 'assets/brand/papillon.png',
+  logo: 'assets/brand/logo-dav-rush.svg',
 
   colors: {
     primary: '#B62181',    // magenta Davidson

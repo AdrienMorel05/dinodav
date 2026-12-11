@@ -95,7 +95,9 @@ footer { text-align: center; padding: 16px; color: var(--muted); font-size: 12px
 /* ----- Davidson ----- */
 body { background: radial-gradient(ellipse at top, #2a1f5c 0%, var(--bg) 60%) fixed; }
 .brand { display: inline-flex; align-items: center; gap: 8px; }
-.brand .logo { height: 28px; width: auto; }
+.brand .logo { height: 34px; width: auto; display: block; }
+.hero-title { margin: 4px 0 8px; line-height: 0; }
+.hero-logo { width: min(380px, 80vw); height: auto; }
 h1 { font-weight: 800; }
 .btn { background: linear-gradient(135deg, #4B2A7B, var(--primary) 55%, #F29BC4); color: #fff; border-radius: 999px; }
 .btn.ghost { background: transparent; }

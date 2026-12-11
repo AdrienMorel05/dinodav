@@ -68,6 +68,8 @@ DEV_LOGIN=true node server.js
 - `public/art.js` : visuels SVG.
 - `public/game.js` : le jeu (3 lieux : bureaux de Dav, rues de Lille, stade Pierre-Mauroy).
 - `public/assets/` : logo papillon et police Figtree (licence libre OFL).
+- `public/assets/brand/` : logo Dav Rush (`logo-dav-rush*.svg`, versions empilée/horizontale, fond sombre/clair),
+  icône carrée `icone-dav-rush.svg` et PNG (`icone-dav-rush.png` 512×512 pour l'application Discord). Régénérer avec `node tools/logo.js`.
 - `public/theme-apply.js` : applique le thème aux pages.
 - `public/app.js` : écrans (accueil, partie, fin, classement), connexion et appels à l'API.
 - `public/index.html`, `style.css` : mise en page et charte (couleurs dans `:root`).
