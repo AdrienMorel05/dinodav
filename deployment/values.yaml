@@ -14,7 +14,7 @@ app:
   image:
     name: dav-rush
     # Doit correspondre à IMAGE dans .github/workflows/main.yml et deploy-prod.yml
-    repo: rg.fr-par.scw.cloud/davinterne
+    repo: rg.fr-par.scw.cloud/dav-rush
     port: 3000
 
 storage:

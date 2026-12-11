@@ -9,7 +9,7 @@ sur le modèle de davinterne. **Un seul environnement : la prod**, pas d'UAT.
 | Namespace / release Helm | `dav-rush` / `dav-rush-release` (`values.yaml`, sans `-f`) |
 | Adresse | https://dav-rush.davidson-si-nord.fr |
 | LoadBalancer Traefik | `51.15.224.118` (`51-15-224-118.lb.fr-par.scw.cloud`) |
-| Image | `rg.fr-par.scw.cloud/davinterne/dav-rush:latest` |
+| Image | `rg.fr-par.scw.cloud/dav-rush/dav-rush:latest` |
 
 ## Déployer
 
@@ -33,9 +33,15 @@ les CRDs Gateway API et cert-manager (`ClusterIssuer` `letsencrypt-production-ga
 
 ### 1. Registre Scaleway
 
-L'image est poussée dans le namespace de registre existant `davinterne`
-(`rg.fr-par.scw.cloud/davinterne/dav-rush`) : la clé du secret d'organisation
-`SCALEWAY_REGISTRY_PASSWORD` y a déjà les droits d'écriture et le cluster le lit sans secret de pull.
+Créer le namespace de registre `dav-rush` (région `fr-par`) dans la console Scaleway
+(*Container Registry* → *Create namespace*) ou avec le CLI :
+
+```bash
+scw registry namespace create name=dav-rush region=fr-par
+```
+
+Le créer dans le même projet Scaleway que les autres registres (`davinterne`, `udemy-bot`…) :
+la clé du secret d'organisation `SCALEWAY_REGISTRY_PASSWORD` doit pouvoir y écrire.
 
 ### 2. Secrets GitHub
 
@@ -73,8 +79,8 @@ kubectl -n dav-rush create secret generic access \
 unset DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET
 ```
 
-Secret de pull : inutile tant que le registre `davinterne` est lisible sans authentification
-(c'est le cas aujourd'hui, comme pour davinterne-uat). Sinon :
+Si le namespace de registre `dav-rush` est **privé**, ajouter le secret de pull
+(inutile s'il est public, comme ceux de davinterne, udemy-bot et mcp-discord sur ce cluster) :
 
 ```bash
 printf 'Clé secrète Scaleway (lecture du registre) : '; read -rs SCW_SECRET_KEY; echo

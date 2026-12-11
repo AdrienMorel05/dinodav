@@ -11,7 +11,7 @@ on:
 env:
   REGISTRY: rg.fr-par.scw.cloud
   # Doit correspondre à app.image.repo/app.image.name dans deployment/values.yaml
-  IMAGE: rg.fr-par.scw.cloud/davinterne/dav-rush:latest
+  IMAGE: rg.fr-par.scw.cloud/dav-rush/dav-rush:latest
 
 jobs:
   check:
