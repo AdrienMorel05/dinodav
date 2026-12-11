@@ -130,6 +130,7 @@ window.GAME_CONFIG = {
       this.lives = C.lives;
       this.invincibleUntil = 0;
       this.jumpsLeft = 2;
+      this.jumpedAt = -1e9;
       this.lastGroundedAt = 0;
       this.jumpBufferedAt = -1;
       this.runFrameAt = 0;
@@ -347,13 +348,24 @@ window.GAME_CONFIG = {
       this.tryJump();
     }
 
+    /** Vraiment au sol : contact par le bas, pas en train de monter, et pas juste après un saut
+     *  (le contact reste vrai une image après l'impulsion, ce qui offrait un 3e saut). */
+    isGrounded() {
+      const body = this.player.body;
+      return (body.blocked.down || body.touching.down) && body.velocity.y >= 0 && this.time.now - this.jumpedAt > 120;
+    }
+
     tryJump() {
       const body = this.player.body;
-      const grounded = body.blocked.down || body.touching.down;
-      if (grounded || this.time.now - this.lastGroundedAt < 100) {
+      const now = this.time.now;
+      // Saut depuis le sol : seulement si on n'a pas encore sauté depuis le dernier contact
+      // (« coyote time » de 100 ms pour pouvoir sauter juste après le bord).
+      const onGround = this.jumpsLeft === 2 && (this.isGrounded() || now - this.lastGroundedAt < 100);
+      if (onGround) {
         body.setVelocityY(-C.jumpVelocity);
         this.jumpsLeft = 1;
-      } else if (this.jumpsLeft > 0) {
+        this.jumpedAt = now;
+      } else if (this.jumpsLeft > 0 && now - this.jumpedAt > 80) {
         body.setVelocityY(-C.doubleJumpVelocity);
         this.jumpsLeft = 0;
       } else {
@@ -513,7 +525,7 @@ window.GAME_CONFIG = {
       const body = this.player.body;
       this.player.x = C.playerX;
       body.setVelocityX(0);
-      const grounded = body.blocked.down || body.touching.down;
+      const grounded = this.isGrounded();
       if (grounded) {
         this.lastGroundedAt = time;
         this.jumpsLeft = 2;

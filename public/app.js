@@ -15,10 +15,9 @@
       b.type = 'button';
       b.className = 'perso' + (id === selectedCharacter() ? ' selected' : '');
       b.setAttribute('aria-pressed', String(id === selectedCharacter()));
-      b.innerHTML = '<img alt=""><strong></strong><span></span>';
+      b.innerHTML = '<img alt=""><strong></strong>';
       b.querySelector('img').src = window.ART.assets[id + '-run-0'].uri;
       b.querySelector('strong').textContent = look.name;
-      b.querySelector('span').textContent = look.role;
       b.addEventListener('click', () => { localStorage.setItem(PERSO_KEY, id); renderCharacters(); });
       box.appendChild(b);
     }

@@ -20,15 +20,17 @@
   // Dessinés d'après leurs photos, dans le style des personnages de DrawVidson.
   const LOOKS = {
     nicolas: {
-      name: 'Nicolas', role: 'Le directeur',
-      skin: '#f1c7a8', hair: '#8a7f74', hairStyle: 'degarni', beard: '#a39a90',
+      name: 'Nicolas',
+      skin: '#f1c7a8', hair: '#8c857c', hairStyle: 'court', beard: '#a39a90',
       outfit: 'blazer', jacket: '#1f2440', shirt: '#ffffff', pants: '#22253a', shoes: '#0d0d10',
     },
     aurore: {
-      name: 'Aurore', role: 'La RH',
+      name: 'Aurore',
       skin: '#f4d2bd', hair: '#2e1d16', hairStyle: 'carre',
       outfit: 'blouse', top: '#f2ece1', pants: '#4f5240', shoes: '#f7f7f5',
       shortSleeves: true, wideLegs: true, lanyard: true, earrings: true, lips: '#c25a6a',
+      // Grande, mince et élancée : jambes plus longues, buste et bras plus fins
+      legExtra: 9, slim: 0.84,
     },
   };
 
@@ -49,27 +51,29 @@
           <path d="M-4,-95 q6,-1.6 12,1.5" stroke="#fff" stroke-opacity=".16" stroke-width="1" fill="none"/>`,
       };
     }
-    // Dégarni : cheveux courts gris-châtain sur les côtés, dessus très court
+    // Coupe courte poivre et sel, front légèrement dégagé
     return {
       back: '',
-      front: `<path d="M-12.8,-79 C-13.8,-86 -12.4,-90 -9.4,-92.4 L-8.4,-88.6 C-10.4,-86.4 -11.2,-83 -11.3,-79 Z" fill="${l.hair}"/>
-        <path d="M12.8,-79 C13.8,-86 12.4,-90 9.4,-92.4 L8.4,-88.6 C10.4,-86.4 11.2,-83 11.3,-79 Z" fill="${l.hair}"/>
-        <path d="M-9.4,-92.4 C-5,-96.2 5,-96.2 9.4,-92.4 C5,-94 -5,-94 -9.4,-92.4 Z" fill="${l.hair}" opacity=".55"/>
-        <path d="M-5,-93.8 q5,-1.2 10,0" stroke="#fff" stroke-opacity=".22" stroke-width="1" fill="none"/>`,
+      front: `<path d="M-12.6,-79.5 C-13.8,-90 -8,-96 0,-96 C8,-96 13.8,-90 12.6,-79.5 L11.2,-79.5 C11.2,-85 9.6,-88.6 6.6,-89.6 Q3.2,-88.4 0,-88.8 Q-3.2,-88.4 -6.6,-89.6 C-9.6,-88.6 -11.2,-85 -11.2,-79.5 Z" fill="${l.hair}"/>
+        <path d="M-7,-93.2 q7,-2.6 14,0" stroke="#fff" stroke-opacity=".2" stroke-width="1" fill="none"/>
+        <path d="M-9,-90.6 l1.2,-1.6 M-4,-92.2 l.8,-1.6 M3,-92.4 l-.6,-1.6 M8,-91 l-1,-1.6" stroke="#b8b1a8" stroke-width=".7" opacity=".7"/>`,
     };
   }
 
   function character(l, pose) {
     const p = POSES[pose];
-    const lw = l.wideLegs ? 10 : 7.6;
-    const leg = (x, a) => `<g transform="rotate(${a} ${x} -40)"><rect x="${x - lw / 2}" y="-43" width="${lw}" height="40" rx="${l.wideLegs ? 3.5 : 2.5}" fill="${l.pants}"/>
+    const dy = l.legExtra || 0;          // jambes plus longues : le haut du corps monte d'autant
+    const sx = l.slim || 1;              // buste plus fin
+    const lw = (l.wideLegs ? 10 : 7.6) * (l.slim ? 0.86 : 1);
+    const legX = 4.8 * sx;
+    const leg = (x, a) => `<g transform="rotate(${a} ${x} ${-40 - dy})"><rect x="${x - lw / 2}" y="${-43 - dy}" width="${lw}" height="${40 + dy}" rx="${l.wideLegs ? 3.5 : 2.5}" fill="${l.pants}"/>
       <ellipse cx="${x + 1.5}" cy="-1.8" rx="5.8" ry="2.6" fill="${l.shoes}" stroke="${l.shoes === '#f7f7f5' ? '#c9c9c4' : 'none'}" stroke-width=".6"/></g>`;
     const sleeve = l.outfit === 'blazer' ? l.jacket : l.top;
     const arm = (x, a) => `<g transform="rotate(${a} ${x} -63)">${l.shortSleeves
-      ? `<line x1="${x}" y1="-55" x2="${x}" y2="-42" stroke="${l.skin}" stroke-width="5.4" stroke-linecap="round"/>
-         <line x1="${x}" y1="-63" x2="${x}" y2="-54" stroke="${sleeve}" stroke-width="7.4" stroke-linecap="round"/>`
+      ? `<line x1="${x}" y1="-55" x2="${x}" y2="-41" stroke="${l.skin}" stroke-width="${l.slim ? 4.4 : 5.4}" stroke-linecap="round"/>
+         <line x1="${x}" y1="-63" x2="${x}" y2="-54" stroke="${sleeve}" stroke-width="${l.slim ? 6.4 : 7.4}" stroke-linecap="round"/>`
       : `<line x1="${x}" y1="-63" x2="${x}" y2="-42" stroke="${sleeve}" stroke-width="6.5" stroke-linecap="round"/>`}
-      <circle cx="${x}" cy="-38.5" r="3" fill="${l.skin}"/></g>`;
+      <circle cx="${x}" cy="${l.slim ? -38 : -38.5}" r="${l.slim ? 2.6 : 3}" fill="${l.skin}"/></g>`;
     const torso = l.outfit === 'blazer'
       ? `<rect x="-12.5" y="-70" width="25" height="30" rx="7" fill="${l.shirt}"/>
          <path d="M-12.5,-63 q0,-7 7,-7 h1.5 l5,14 v16 h-13.5z" fill="${l.jacket}"/>
@@ -94,18 +98,22 @@
       <path d="M-3.5,-75.3 q3.5,2.6 7,0" stroke="${l.lips || '#7a3b2a'}" stroke-width="1.3" fill="none" stroke-linecap="round"/>
       ${l.earrings ? `<circle cx="-12.4" cy="-75" r="1.1" fill="#d8b25a"/><circle cx="12.4" cy="-75" r="1.1" fill="#d8b25a"/>` : ''}
       ${l.hairStyle === 'carre' ? `<circle cx="-7.2" cy="-77.8" r="2" fill="${ROSE}" opacity=".3"/><circle cx="7.2" cy="-77.8" r="2" fill="${ROSE}" opacity=".3"/>` : ''}`;
+    const ax = 11 * sx;
     const body = `
-      ${h.back}
-      ${leg(-4.8, p.legL)}${arm(-11, p.armL)}
-      ${leg(4.8, p.legR)}
-      <rect x="-11" y="-46" width="22" height="8" rx="2.5" fill="${l.pants}"/>
-      ${torso}
-      ${arm(11, p.armR)}
+      <g transform="translate(0 ${-dy})">${h.back}</g>
+      ${leg(-legX, p.legL)}
+      <g transform="translate(0 ${-dy})">${arm(-ax, p.armL)}</g>
+      ${leg(legX, p.legR)}
+      <g transform="translate(0 ${-dy})">
+      <rect x="${-11 * sx}" y="-46" width="${22 * sx}" height="8" rx="2.5" fill="${l.pants}"/>
+      <g transform="scale(${sx} 1)">${torso}</g>
+      ${arm(ax, p.armR)}
       <rect x="-3.5" y="-74" width="7" height="6" fill="${l.skin}"/>
       ${l.hairStyle === 'carre' ? '' : `<ellipse cx="-12.4" cy="-81" rx="2.4" ry="3.4" fill="${l.skin}"/><ellipse cx="12.4" cy="-81" rx="2.4" ry="3.4" fill="${l.skin}"/>`}
       <circle cx="0" cy="-82" r="12.5" fill="${l.skin}"/>
       ${h.front}
-      ${face}`;
+      ${face}
+      </g>`;
     return svg(40, 70, '-34 -112 68 119', body);
   }
 
