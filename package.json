@@ -1,11 +1,12 @@
 {
-  "name": "dinodav",
+  "name": "dav-rush",
   "version": "1.0.0",
   "private": true,
-  "description": "Jeu-concours interne : course du bureau au stade, classement et tirage au sort",
+  "description": "Dav Rush : jeu-concours interne Davidson SI Nord (course du bureau au stade, connexion Discord, classement et tirage au sort)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node -e \"process.env.DEV_LOGIN='true';require('./server.js')\""
   },
   "engines": {
     "node": ">=18"

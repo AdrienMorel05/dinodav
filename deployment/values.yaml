@@ -1,0 +1,39 @@
+# Production
+app:
+  name: dav-rush
+  url: dav-rush.davidson-si-nord.fr
+  profile: production
+  cookie_secure: true
+  jwt_expires_minutes: 720
+  # IDs Discord ayant accès à /admin.html (tirage au sort), séparés par des virgules. À REMPLIR.
+  admin_discord_ids: ""
+  # Optionnel : ID du serveur Discord de l'entreprise (vide = tout compte Discord peut jouer)
+  discord_guild_id: ""
+  # Fin du concours (heure de Paris), au-delà les parties sont refusées
+  ends_at: "2099-12-31T23:59:59+01:00"
+  image:
+    name: dav-rush
+    # Doit correspondre au secret GitHub SCALEWAY_CONTAINER_REGISTRY_ENDPOINT du repo Dav-Rush
+    repo: rg.fr-par.scw.cloud/dav-rush
+    port: 3000
+
+storage:
+  size: 1Gi
+
+cluster:
+  secret:
+    name: access
+
+exposure:
+  clusterIssuer: letsencrypt-production-gateway
+  gatewayClassName: traefik
+  sharedGateway:
+    name: traefik-gateway
+    namespace: traefik
+    sectionName: web
+  hosts:
+    - name: web
+      host: "{{ .Values.app.url }}"
+      secretName: "{{ .Values.app.name }}-tls"
+      service: "{{ .Values.app.name }}"
+      port: 80

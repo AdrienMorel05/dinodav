@@ -1,0 +1,82 @@
+{{- $gw := printf "%s-gateway" .Release.Name }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ $gw }}
+  annotations:
+    # cert-manager crée un Certificate par listener HTTPS, nommé d'après
+    # certificateRefs[].name, pour le hostname du listener
+    cert-manager.io/cluster-issuer: {{ .Values.exposure.clusterIssuer }}
+spec:
+  gatewayClassName: {{ .Values.exposure.gatewayClassName }}
+  listeners:
+  {{- range .Values.exposure.hosts }}
+    - name: {{ .name }}-https
+      protocol: HTTPS
+      port: 8443   # entrypoint websecure de Traefik
+      hostname: {{ tpl .host $ | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: {{ tpl .secretName $ }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+  {{- end }}
+{{- range .Values.exposure.hosts }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $.Release.Name }}-{{ .name }}
+spec:
+  parentRefs:
+    - name: {{ $gw }}
+      sectionName: {{ .name }}-https
+  hostnames:
+    - {{ tpl .host $ | quote }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      {{- with .filters }}
+      filters:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      backendRefs:
+      {{- if .backendRef }}
+        - {{- toYaml .backendRef | nindent 10 }}
+      {{- else }}
+        - name: {{ tpl .service $ }}
+          port: {{ .port }}
+      {{- end }}
+{{- end }}
+---
+# Redirection HTTP -> HTTPS, attachée au listener HTTP de la Gateway partagée.
+# Les challenges ACME (HTTPRoute cert-manager en path Exact) restent prioritaires.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}-https-redirect
+spec:
+  parentRefs:
+    - name: {{ .Values.exposure.sharedGateway.name }}
+      namespace: {{ .Values.exposure.sharedGateway.namespace }}
+      sectionName: {{ .Values.exposure.sharedGateway.sectionName }}
+  hostnames:
+  {{- range .Values.exposure.hosts }}
+    - {{ tpl .host $ | quote }}
+  {{- end }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            port: 443
+            statusCode: 301

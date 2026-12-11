@@ -119,3 +119,16 @@ h1 { font-weight: 800; }
   background: linear-gradient(135deg, #4B2A7B, var(--primary), #F29BC4); color: #fff;
 }
 #pause-btn { background: #131033cc; color: #fff; border-color: var(--accent); z-index: 2; }
+
+/* ----- Connexion Discord ----- */
+nav { display: flex; align-items: center; gap: 16px; }
+.account { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; }
+.account a { color: var(--muted); text-decoration: none; }
+.account a:hover { color: var(--text); }
+.avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--primary); }
+.avatar.small { width: 22px; height: 22px; margin-right: 8px; vertical-align: middle; }
+.avatar.empty { background: linear-gradient(135deg, #4B2A7B, var(--primary)); }
+.board li .name { display: flex; align-items: center; }
+.login-box { background: var(--panel); border-radius: 16px; padding: 18px 22px; margin: 16px 0 4px; max-width: 460px; }
+.login-box p { margin: 0 0 12px; color: var(--muted); }
+.btn.discord { background: #5865F2; display: inline-block; text-decoration: none; }

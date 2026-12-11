@@ -1,0 +1,35 @@
+# UAT (recette)
+app:
+  name: dav-rush
+  url: uat.dav-rush.davidson-si-nord.fr
+  profile: production
+  cookie_secure: true
+  jwt_expires_minutes: 720
+  admin_discord_ids: ""
+  discord_guild_id: ""
+  ends_at: "2099-12-31T23:59:59+01:00"
+  image:
+    name: dav-rush-develop
+    repo: rg.fr-par.scw.cloud/dav-rush
+    port: 3000
+
+storage:
+  size: 1Gi
+
+cluster:
+  secret:
+    name: access
+
+exposure:
+  clusterIssuer: letsencrypt-production-gateway
+  gatewayClassName: traefik
+  sharedGateway:
+    name: traefik-gateway
+    namespace: traefik
+    sectionName: web
+  hosts:
+    - name: web
+      host: "{{ .Values.app.url }}"
+      secretName: "{{ .Values.app.name }}-tls"
+      service: "{{ .Values.app.name }}"
+      port: 80

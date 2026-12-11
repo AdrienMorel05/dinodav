@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.app.name }}
+  labels:
+    app: {{ .Values.app.name }}
+spec:
+  # Une seule réplique : les scores sont dans un fichier sur un volume ReadWriteOnce
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ .Values.app.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.app.name }}
+    spec:
+      securityContext:
+        fsGroup: 1000   # utilisateur « node » de l'image : droit d'écriture sur /data
+      containers:
+        - name: {{ .Values.app.image.name }}
+          image: {{ .Values.app.image.repo }}/{{ .Values.app.image.name }}:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: {{ .Values.app.image.port }}
+          env:
+            - name: PORT
+              value: "{{ .Values.app.image.port }}"
+            - name: NODE_ENV
+              value: "{{ .Values.app.profile }}"
+            - name: DATA_DIR
+              value: /data
+            - name: COOKIE_SECURE
+              value: "{{ .Values.app.cookie_secure }}"
+            - name: JWT_EXPIRES_MINUTES
+              value: "{{ .Values.app.jwt_expires_minutes }}"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.cluster.secret.name }}
+                  key: jwt_secret
+            - name: DISCORD_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.cluster.secret.name }}
+                  key: discord_client_id
+            - name: DISCORD_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.cluster.secret.name }}
+                  key: discord_client_secret
+            - name: DISCORD_CALLBACK_URL
+              value: "https://{{ .Values.app.url }}/auth/discord/callback"
+            - name: DISCORD_GUILD_ID
+              value: "{{ .Values.app.discord_guild_id }}"
+            - name: ADMIN_DISCORD_IDS
+              value: "{{ .Values.app.admin_discord_ids }}"
+            - name: ENDS_AT
+              value: "{{ .Values.app.ends_at }}"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.app.image.port }}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: {{ .Values.app.image.port }}
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.app.name }}-data
+      imagePullSecrets:
+        - name: registry-secret

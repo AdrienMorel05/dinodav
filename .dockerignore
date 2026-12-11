@@ -1,0 +1,9 @@
+.git
+.github
+.claude
+deployment
+data
+node_modules
+*.md
+.env
+.env.*

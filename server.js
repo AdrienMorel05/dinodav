@@ -1,36 +1,73 @@
-// Serveur du jeu-concours : fichiers statiques + API de parties et de classement.
+// Dav Rush : fichiers statiques + connexion Discord + API de parties et de classement.
 // Aucune dépendance : `node server.js` suffit (Node 18+).
+//
+// Connexion Discord calquée sur davinterne (branche main, apps/api/src/auth) :
+// OAuth2 « authorization code », scope `identify`, cookie `state` anti-CSRF,
+// session signée (HMAC-SHA256) dans un cookie httpOnly, admins via ADMIN_DISCORD_IDS.
+// Différence voulue : PAS de liste blanche, tout compte Discord peut jouer.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const env = process.env;
+const PROD = env.NODE_ENV === 'production';
+
 const CONFIG = {
-  port: Number(process.env.PORT) || 3000,
-  // Clé pour la page d'administration (tirage au sort). À changer !
-  adminKey: process.env.ADMIN_KEY || 'change-moi',
-  // Date de fin du concours (ISO). Après cette date, les parties sont refusées.
-  endsAt: process.env.ENDS_AT || '2099-12-31T23:59:59',
+  port: Number(env.PORT) || 3000,
+  dataDir: env.DATA_DIR || path.join(__dirname, 'data'),
+
+  // Session
+  jwtSecret: env.JWT_SECRET || '',
+  jwtExpiresMinutes: Number(env.JWT_EXPIRES_MINUTES) || 720,
+  cookieSecure: env.COOKIE_SECURE === 'true',
+
+  // Discord OAuth2
+  discordClientId: env.DISCORD_CLIENT_ID || '',
+  discordClientSecret: env.DISCORD_CLIENT_SECRET || '',
+  discordCallbackUrl: env.DISCORD_CALLBACK_URL || 'http://localhost:3000/auth/discord/callback',
+  // Optionnel : n'accepter que les membres de ce serveur Discord (ID du serveur de l'entreprise).
+  // Vide = tout compte Discord peut jouer.
+  discordGuildId: env.DISCORD_GUILD_ID || '',
+  // IDs Discord (séparés par des virgules) qui ont accès à la page d'administration.
+  adminIds: String(env.ADMIN_DISCORD_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
+
+  // Connexion de test SANS Discord, pour développer en local. Jamais en production.
+  devLogin: env.DEV_LOGIN === 'true' && !PROD,
+
+  // Concours
+  endsAt: env.ENDS_AT || '2099-12-31T23:59:59',
   // Barème (identique à GAME_CONFIG.points dans public/game.js)
   points: { papillon: 100, licorne: 500, lettre: 1000, davComplet: 3, parPixel: 0.1 },
   // Anti-triche : limites physiques du jeu
-  speedMax: 760,            // px/s (GAME_CONFIG.speedMax)
-  papillonSpacing: 40,      // écart minimal entre deux papillons (px)
-  unicornMinGap: 20,        // secondes minimum entre deux licornes
-  // Une partie non terminée expire au bout de ce délai.
+  speedMax: 760,
+  papillonSpacing: 40,
+  unicornMinGap: 20,
   gameTtlMs: 30 * 60 * 1000,
   pageSize: 20,
 };
 
-const PUBLIC_DIR = path.join(__dirname, 'public');
-const DB_FILE = path.join(__dirname, 'data', 'db.json');
+if (!CONFIG.jwtSecret) {
+  if (PROD) throw new Error('JWT_SECRET est obligatoire en production.');
+  CONFIG.jwtSecret = crypto.randomBytes(32).toString('hex');
+  console.warn('JWT_SECRET absent : clé aléatoire (les sessions sautent à chaque redémarrage).');
+}
+if (PROD && (!CONFIG.discordClientId || !CONFIG.discordClientSecret)) {
+  throw new Error('DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET sont obligatoires en production.');
+}
 
-// ---------- Stockage (fichier JSON) ----------
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const DB_FILE = path.join(CONFIG.dataDir, 'db.json');
+const AUTH_COOKIE = 'davrush_token';
+const STATE_COOKIE = 'davrush_oauth_state';
+
+// ---------- Stockage (fichier JSON, sur un volume persistant en production) ----------
 function loadDb() {
   try {
-    return JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    const d = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    return { games: {}, players: {}, draws: [], ...d };
   } catch {
-    return { games: {}, players: {} };
+    return { games: {}, players: {}, draws: [] };
   }
 }
 let db = loadDb();
@@ -44,12 +81,17 @@ function saveDb() {
   }, 200);
 }
 
-// ---------- Utilitaires ----------
+// ---------- Utilitaires HTTP ----------
 const isClosed = () => Date.now() > new Date(CONFIG.endsAt).getTime();
 
 function send(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
+}
+
+function redirect(res, location, cookies = []) {
+  res.writeHead(302, { Location: location, 'Set-Cookie': cookies, 'Cache-Control': 'no-store' });
+  res.end();
 }
 
 function readJson(req) {
@@ -65,9 +107,121 @@ function readJson(req) {
   });
 }
 
-const normEmail = (e) => String(e || '').trim().toLowerCase();
-const cleanPseudo = (p) => String(p || '').replace(/[<>]/g, '').trim().slice(0, 20);
+function parseCookies(req) {
+  const out = {};
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
 
+function cookie(name, value, maxAgeSec) {
+  return [
+    `${name}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax',
+    `Max-Age=${maxAgeSec}`, CONFIG.cookieSecure ? 'Secure' : '',
+  ].filter(Boolean).join('; ');
+}
+
+// ---------- Session signée (format JWT HS256) ----------
+const b64url = (buf) => Buffer.from(buf).toString('base64url');
+function signToken(payload) {
+  const head = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const body = b64url(JSON.stringify({ ...payload, exp: Math.floor(Date.now() / 1000) + CONFIG.jwtExpiresMinutes * 60 }));
+  const sig = crypto.createHmac('sha256', CONFIG.jwtSecret).update(`${head}.${body}`).digest('base64url');
+  return `${head}.${body}.${sig}`;
+}
+function verifyToken(token) {
+  const [head, body, sig] = String(token || '').split('.');
+  if (!head || !body || !sig) return null;
+  const expected = crypto.createHmac('sha256', CONFIG.jwtSecret).update(`${head}.${body}`).digest();
+  const given = Buffer.from(sig, 'base64url');
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    return payload.exp > Date.now() / 1000 ? payload : null;
+  } catch {
+    return null;
+  }
+}
+function currentUser(req) {
+  const payload = verifyToken(parseCookies(req)[AUTH_COOKIE]);
+  if (!payload) return null;
+  const player = db.players[payload.sub];
+  return player ? { ...player, admin: CONFIG.adminIds.includes(player.discordId) } : null;
+}
+
+/** Crée ou met à jour le joueur à partir de son profil Discord, puis ouvre la session. */
+function loginPlayer(res, discordUser) {
+  const id = String(discordUser.id);
+  const avatar = discordUser.avatar && !String(discordUser.avatar).startsWith('http')
+    ? `https://cdn.discordapp.com/avatars/${id}/${discordUser.avatar}.png?size=64`
+    : discordUser.avatar || null;
+  const p = db.players[id] || { discordId: id, best: 0, bestAt: 0, games: 0, createdAt: new Date().toISOString() };
+  p.username = discordUser.username;
+  p.name = String(discordUser.global_name || discordUser.username).slice(0, 32);
+  p.avatar = avatar;
+  db.players[id] = p;
+  saveDb();
+  const token = signToken({ sub: id });
+  redirect(res, '/', [cookie(AUTH_COOKIE, token, CONFIG.jwtExpiresMinutes * 60), cookie(STATE_COOKIE, '', 0)]);
+}
+
+// ---------- Discord OAuth2 ----------
+async function discordAuthorize(req, res) {
+  if (!CONFIG.discordClientId) return redirect(res, '/?error=config');
+  const state = crypto.randomBytes(16).toString('hex');
+  const params = new URLSearchParams({
+    client_id: CONFIG.discordClientId,
+    redirect_uri: CONFIG.discordCallbackUrl,
+    response_type: 'code',
+    scope: CONFIG.discordGuildId ? 'identify guilds' : 'identify',
+    state,
+    prompt: 'none',
+  });
+  redirect(res, `https://discord.com/oauth2/authorize?${params}`, [cookie(STATE_COOKIE, state, 600)]);
+}
+
+async function discordCallback(req, res, url) {
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state');
+  const expected = parseCookies(req)[STATE_COOKIE];
+  if (!code || !state || !expected || state !== expected) return redirect(res, '/?error=oauth', [cookie(STATE_COOKIE, '', 0)]);
+
+  const tokenRes = await fetch('https://discord.com/api/v10/oauth2/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: CONFIG.discordClientId,
+      client_secret: CONFIG.discordClientSecret,
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: CONFIG.discordCallbackUrl,
+    }),
+  });
+  if (!tokenRes.ok) {
+    console.warn(`Échec de l'échange de code Discord : ${tokenRes.status}`);
+    return redirect(res, '/?error=oauth', [cookie(STATE_COOKIE, '', 0)]);
+  }
+  const { access_token: accessToken } = await tokenRes.json();
+  const auth = { headers: { Authorization: `Bearer ${accessToken}` } };
+
+  const userRes = await fetch('https://discord.com/api/v10/users/@me', auth);
+  if (!userRes.ok) return redirect(res, '/?error=oauth', [cookie(STATE_COOKIE, '', 0)]);
+  const discordUser = await userRes.json();
+
+  if (CONFIG.discordGuildId) {
+    const guildsRes = await fetch('https://discord.com/api/v10/users/@me/guilds', auth);
+    const guilds = guildsRes.ok ? await guildsRes.json() : [];
+    if (!guilds.some((g) => g.id === CONFIG.discordGuildId)) {
+      console.warn(`Connexion refusée (hors serveur Discord) pour ${discordUser.id}`);
+      return redirect(res, '/?error=guild', [cookie(STATE_COOKIE, '', 0)]);
+    }
+  }
+  loginPlayer(res, discordUser);
+}
+
+// ---------- Score ----------
 /** Recalcule le score à partir des objets ramassés et vérifie qu'ils sont plausibles. */
 function computeScore(body, elapsedSec) {
   const int = (v) => Math.floor(Number(v));
@@ -88,8 +242,9 @@ function computeScore(body, elapsedSec) {
 
 function leaderboard() {
   return Object.values(db.players)
+    .filter((p) => p.games > 0)
     .sort((a, b) => b.best - a.best || a.bestAt - b.bestAt)
-    .map((p, i) => ({ rank: i + 1, pseudo: p.pseudo, score: p.best, games: p.games }));
+    .map((p, i) => ({ rank: i + 1, id: p.discordId, username: p.username, name: p.name, avatar: p.avatar, score: p.best, games: p.games }));
 }
 
 function purgeOldGames() {
@@ -99,62 +254,21 @@ function purgeOldGames() {
   }
 }
 
+const publicPlayer = (p) => ({ id: p.discordId, name: p.name, username: p.username, avatar: p.avatar, best: p.best, games: p.games, admin: p.admin });
+
 // ---------- API ----------
 async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
+  const user = currentUser(req);
 
-  // POST /api/games : démarre une partie
-  if (req.method === 'POST' && url.pathname === '/api/games') {
-    if (isClosed()) return send(res, 403, { closed: true, message: 'Le concours est terminé.' });
-    purgeOldGames();
-    const id = crypto.randomUUID();
-    db.games[id] = { startedAt: Date.now() };
-    saveDb();
-    return send(res, 201, { id });
+  // GET /api/me : joueur connecté
+  if (req.method === 'GET' && url.pathname === '/api/me') {
+    if (!user) return send(res, 401, { message: 'Non connecté.', devLogin: CONFIG.devLogin });
+    const rank = leaderboard().find((e) => e.id === user.discordId)?.rank || null;
+    return send(res, 200, { ...publicPlayer(user), rank });
   }
 
-  // POST /api/games/:id/finish  { distance, papillons, licornes, letters }
-  if (req.method === 'POST' && parts[1] === 'games' && parts[3] === 'finish') {
-    const game = db.games[parts[2]];
-    if (!game) return send(res, 404, { message: 'Partie inconnue.' });
-    if (game.finishedAt) return send(res, 409, { message: 'Partie déjà terminée.' });
-    const body = await readJson(req);
-    const result = computeScore(body, (Date.now() - game.startedAt) / 1000);
-    if (result.error) return send(res, 422, { message: result.error });
-    const { score } = result;
-    game.detail = result.detail;
-    game.finishedAt = Date.now();
-    game.score = score;
-    saveDb();
-    const better = leaderboard().filter((p) => p.score > score).length;
-    return send(res, 200, { score, rank: better + 1 });
-  }
-
-  // POST /api/games/:id/register  { pseudo, email }
-  if (req.method === 'POST' && parts[1] === 'games' && parts[3] === 'register') {
-    const game = db.games[parts[2]];
-    if (!game || !game.finishedAt) return send(res, 404, { message: 'Partie inconnue.' });
-    if (game.registered) return send(res, 409, { message: 'Score déjà enregistré.' });
-    const body = await readJson(req);
-    const email = normEmail(body.email);
-    const pseudo = cleanPseudo(body.pseudo);
-    if (!pseudo) return send(res, 422, { message: 'Choisis un pseudo.' });
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send(res, 422, { message: 'E-mail invalide.' });
-    const taken = Object.entries(db.players).find(([e, p]) => e !== email && p.pseudo.toLowerCase() === pseudo.toLowerCase());
-    if (taken) return send(res, 422, { message: 'Ce pseudo est déjà pris.' });
-
-    const p = db.players[email] || { email, pseudo, best: 0, bestAt: 0, games: 0 };
-    p.pseudo = pseudo;
-    p.games += 1;
-    if (game.score > p.best) { p.best = game.score; p.bestAt = Date.now(); }
-    db.players[email] = p;
-    game.registered = email;
-    saveDb();
-    const rank = leaderboard().find((x) => x.pseudo === pseudo).rank;
-    return send(res, 200, { best: p.best, rank });
-  }
-
-  // GET /api/leaderboard?page=1
+  // GET /api/leaderboard?page=1 (public)
   if (req.method === 'GET' && url.pathname === '/api/leaderboard') {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const all = leaderboard();
@@ -164,33 +278,65 @@ async function api(req, res, url) {
       pages: Math.max(1, Math.ceil(all.length / CONFIG.pageSize)),
       total: all.length,
       closed: isClosed(),
-      entries: all.slice(start, start + CONFIG.pageSize),
+      // Public : ni ID ni identifiant Discord, seulement le nom affiché et l'avatar
+      entries: all.slice(start, start + CONFIG.pageSize).map(({ id, username, ...e }) => e),
     });
   }
 
-  // ----- Administration (clé requise) -----
-  if (parts[1] === 'admin') {
-    if (url.searchParams.get('key') !== CONFIG.adminKey) return send(res, 401, { message: 'Clé invalide.' });
+  // Tout le reste exige d'être connecté avec Discord
+  if (!user) return send(res, 401, { message: 'Connecte-toi avec Discord pour jouer.' });
 
-    // GET /api/admin/participants
+  // POST /api/games : démarre une partie
+  if (req.method === 'POST' && url.pathname === '/api/games') {
+    if (isClosed()) return send(res, 403, { closed: true, message: 'Le concours est terminé.' });
+    purgeOldGames();
+    const id = crypto.randomUUID();
+    db.games[id] = { startedAt: Date.now(), player: user.discordId };
+    saveDb();
+    return send(res, 201, { id });
+  }
+
+  // POST /api/games/:id/finish  { distance, papillons, licornes, letters } : le score est enregistré directement
+  if (req.method === 'POST' && parts[1] === 'games' && parts[3] === 'finish') {
+    const game = db.games[parts[2]];
+    if (!game || game.player !== user.discordId) return send(res, 404, { message: 'Partie inconnue.' });
+    if (game.finishedAt) return send(res, 409, { message: 'Partie déjà terminée.' });
+    const body = await readJson(req);
+    const result = computeScore(body, (Date.now() - game.startedAt) / 1000);
+    if (result.error) return send(res, 422, { message: result.error });
+    const { score } = result;
+    Object.assign(game, { detail: result.detail, finishedAt: Date.now(), score });
+
+    const p = db.players[user.discordId];
+    p.games += 1;
+    const newBest = score > p.best;
+    if (newBest) { p.best = score; p.bestAt = Date.now(); }
+    saveDb();
+    const rank = leaderboard().find((e) => e.id === user.discordId).rank;
+    return send(res, 200, { score, best: p.best, newBest, rank });
+  }
+
+  // ----- Administration : réservée aux IDs Discord de ADMIN_DISCORD_IDS -----
+  if (parts[1] === 'admin') {
+    if (!user.admin) return send(res, 403, { message: 'Réservé aux administrateurs.' });
+
     if (req.method === 'GET' && parts[2] === 'participants') {
-      return send(res, 200, { participants: Object.values(db.players).sort((a, b) => b.best - a.best) });
+      return send(res, 200, { participants: leaderboard(), draws: db.draws });
     }
 
     // POST /api/admin/tirage  { winners: 2, minScore: 0, top: 0 }
     if (req.method === 'POST' && parts[2] === 'tirage') {
       const body = await readJson(req);
-      let pool = Object.values(db.players).sort((a, b) => b.best - a.best);
-      if (body.minScore) pool = pool.filter((p) => p.best >= Number(body.minScore));
+      let pool = leaderboard();
+      if (body.minScore) pool = pool.filter((p) => p.score >= Number(body.minScore));
       if (body.top) pool = pool.slice(0, Number(body.top));
       const n = Math.min(Math.max(1, Number(body.winners) || 1), pool.length);
-      // Mélange de Fisher-Yates avec un générateur cryptographique.
       for (let i = pool.length - 1; i > 0; i--) {
         const j = crypto.randomInt(i + 1);
         [pool[i], pool[j]] = [pool[j], pool[i]];
       }
-      const draw = { at: new Date().toISOString(), poolSize: pool.length, rules: body, winners: pool.slice(0, n) };
-      db.draws = [...(db.draws || []), draw];
+      const draw = { at: new Date().toISOString(), by: user.name, poolSize: pool.length, rules: body, winners: pool.slice(0, n) };
+      db.draws.push(draw);
       saveDb();
       return send(res, 200, draw);
     }
@@ -199,10 +345,24 @@ async function api(req, res, url) {
   return send(res, 404, { message: 'Introuvable.' });
 }
 
+// ---------- Connexion ----------
+async function auth(req, res, url) {
+  if (req.method === 'GET' && url.pathname === '/auth/discord') return discordAuthorize(req, res);
+  if (req.method === 'GET' && url.pathname === '/auth/discord/callback') return discordCallback(req, res, url);
+  if (url.pathname === '/auth/logout') return redirect(res, '/', [cookie(AUTH_COOKIE, '', 0)]);
+  // Connexion de test (DEV_LOGIN=true, hors production) : /auth/dev?name=Test
+  if (req.method === 'GET' && url.pathname === '/auth/dev' && CONFIG.devLogin) {
+    const name = (url.searchParams.get('name') || 'Testeur').slice(0, 32);
+    return loginPlayer(res, { id: url.searchParams.get('id') || `dev-${name.toLowerCase()}`, username: name, global_name: name, avatar: null });
+  }
+  return send(res, 404, { message: 'Introuvable.' });
+}
+
 // ---------- Fichiers statiques ----------
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.json': 'application/json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.json': 'application/json',
 };
 function serveStatic(res, pathname) {
   const file = path.normalize(path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname));
@@ -216,11 +376,13 @@ function serveStatic(res, pathname) {
 
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname.startsWith('/api/')) {
-    api(req, res, url).catch((e) => { console.error(e); send(res, 500, { message: 'Erreur serveur.' }); });
-  } else {
-    serveStatic(res, url.pathname);
-  }
+  let handler;
+  if (url.pathname === '/healthz') return send(res, 200, { ok: true });
+  if (url.pathname.startsWith('/api/')) handler = api(req, res, url);
+  else if (url.pathname.startsWith('/auth/')) handler = auth(req, res, url);
+  else return serveStatic(res, url.pathname);
+  handler.catch((e) => { console.error(e); if (!res.headersSent) send(res, 500, { message: 'Erreur serveur.' }); });
 }).listen(CONFIG.port, () => {
-  console.log(`Jeu-concours : http://localhost:${CONFIG.port}  (admin : /admin.html)`);
+  console.log(`Dav Rush : http://localhost:${CONFIG.port}  (admin : /admin.html)`);
+  if (CONFIG.devLogin) console.log('Connexion de test active : http://localhost:' + CONFIG.port + '/auth/dev?name=Testeur');
 });

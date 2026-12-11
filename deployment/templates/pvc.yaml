@@ -1,0 +1,14 @@
+# Scores, joueurs et historique des tirages (data/db.json)
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: {{ .Values.app.name }}-data
+  annotations:
+    # Le volume (et donc le classement) survit à un « helm uninstall »
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.storage.size }}

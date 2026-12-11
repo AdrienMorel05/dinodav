@@ -1,9 +1,86 @@
-// Navigation entre écrans + appels à l'API de classement.
+// Navigation entre écrans, connexion Discord et appels à l'API de classement.
 (function () {
   const $ = (s) => document.querySelector(s);
-  const ME_KEY = 'concours:me';
   const STAGE_LABELS = { bureau: 'Resté aux bureaux de Dav', ville: 'Perdu dans les rues de Lille', stade: 'Arrivé à Pierre-Mauroy' };
   const PERSO_KEY = 'concours:perso';
+  const LOGIN_ERRORS = {
+    oauth: 'La connexion Discord a échoué. Réessaie.',
+    guild: 'Ce compte Discord n’est pas membre du serveur de l’entreprise.',
+    config: 'La connexion Discord n’est pas configurée sur ce serveur.',
+  };
+  let me = null;           // joueur connecté (ou null)
+  let game = null;
+  let gameId = null;
+  let boardPage = 1;
+
+  // ----- API -----
+  async function api(method, url, body) {
+    const res = await fetch(url, {
+      method,
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.message || `Erreur ${res.status}`), { status: res.status, data });
+    return data;
+  }
+
+  // ----- Connexion Discord -----
+  const avatarImg = (url, cls = 'avatar') => {
+    const img = document.createElement('img');
+    img.className = cls;
+    img.alt = '';
+    if (url) img.src = url; else img.classList.add('empty');
+    return img;
+  };
+
+  async function loadMe() {
+    try {
+      me = await api('GET', '/api/me');
+    } catch (e) {
+      me = null;
+      $('#dev-login').hidden = !e.data?.devLogin;
+    }
+    renderAccount();
+  }
+
+  function renderAccount() {
+    const box = $('#account');
+    box.innerHTML = '';
+    if (me) {
+      box.appendChild(avatarImg(me.avatar));
+      const name = document.createElement('span');
+      name.textContent = me.name;
+      box.appendChild(name);
+      if (me.admin) {
+        const a = document.createElement('a');
+        a.href = 'admin.html'; a.textContent = 'Admin';
+        box.appendChild(a);
+      }
+      const out = document.createElement('a');
+      out.href = '/auth/logout'; out.textContent = 'Déconnexion';
+      box.appendChild(out);
+    }
+    $('#login-box').hidden = !!me;
+    $('#play').hidden = !me;
+    $('#my-best').hidden = !me || !me.games;
+    if (me && me.games) {
+      $('#my-best').textContent = `Ton meilleur score : ${me.best.toLocaleString('fr-FR')} pts${me.rank ? ` (${me.rank === 1 ? '1er' : me.rank + 'e'})` : ''}`;
+    }
+  }
+
+  $('#dev-login').addEventListener('click', () => {
+    const name = prompt('Nom du joueur de test :', 'Testeur');
+    if (name) location.href = `/auth/dev?name=${encodeURIComponent(name)}`;
+  });
+
+  const loginError = new URLSearchParams(location.search).get('error');
+  if (loginError) {
+    $('#login-error').textContent = LOGIN_ERRORS[loginError] || LOGIN_ERRORS.oauth;
+    $('#login-error').hidden = false;
+    history.replaceState(null, '', '/');
+  }
 
   // ----- Choix du personnage -----
   const selectedCharacter = () => localStorage.getItem(PERSO_KEY) || 'nicolas';
@@ -23,34 +100,18 @@
     }
   }
   renderCharacters();
-  let game = null;
-  let gameId = null;
-  let boardPage = 1;
-
-  // ----- API -----
-  async function api(method, url, body) {
-    const res = await fetch(url, {
-      method,
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(data.message || `Erreur ${res.status}`), { status: res.status, data });
-    return data;
-  }
 
   // ----- Écrans -----
   function show(id) {
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
     if (id !== 'play-screen' && game) { game.destroy(true); game = null; }
-    if (id === 'home') loadTop5();
+    if (id === 'home') { loadTop5(); loadMe(); }
     if (id === 'board') loadBoard(boardPage);
   }
   document.querySelectorAll('[data-go]').forEach((el) =>
     el.addEventListener('click', (e) => { e.preventDefault(); show(el.dataset.go); }));
 
   // ----- Classement -----
-  const me = () => { try { return JSON.parse(localStorage.getItem(ME_KEY)) || {}; } catch { return {}; } };
   function renderBoard(ol, entries) {
     ol.innerHTML = '';
     if (!entries.length) {
@@ -59,10 +120,10 @@
     }
     for (const e of entries) {
       const li = document.createElement('li');
-      if (e.pseudo === me().pseudo) li.className = 'me';
+      if (me && e.name === me.name && e.score === me.best) li.className = 'me';
       li.innerHTML = '<span class="rank"></span><span class="name"></span><span class="pts"></span>';
       li.querySelector('.rank').textContent = `${e.rank}.`;
-      li.querySelector('.name').textContent = e.pseudo;
+      li.querySelector('.name').append(avatarImg(e.avatar, 'avatar small'), document.createTextNode(e.name));
       li.querySelector('.pts').textContent = `${e.score.toLocaleString('fr-FR')} pts`;
       ol.appendChild(li);
     }
@@ -93,12 +154,10 @@
       gameId = (await api('POST', '/api/games')).id;
     } catch (e) {
       btns.forEach((b) => (b.disabled = false));
-      if (e.data?.closed) {
-        $('#home-error').textContent = 'Le concours est terminé. Merci à tous !';
-        $('#home-error').hidden = false;
-        return show('home');
-      }
-      gameId = null; // hors ligne : on joue quand même, sans enregistrement
+      $('#home-error').textContent = e.data?.closed ? 'Le concours est terminé. Merci à tous !' : e.message;
+      $('#home-error').hidden = false;
+      if (e.status === 401) { me = null; renderAccount(); }
+      return show('home');
     }
     btns.forEach((b) => (b.disabled = false));
     show('play-screen');
@@ -131,52 +190,24 @@
       result.letters ? `lettres : ${result.letters.split('').join(' ')}` : 'aucune lettre',
     ].join(' · ');
     $('#end-dav').hidden = !result.davComplete;
-    $('#end-rank').textContent = '';
-    $('#registered').hidden = true;
-    $('#register-error').hidden = true;
-    const form = $('#register');
-    form.hidden = !gameId;
-    const saved = me();
-    form.pseudo.value = saved.pseudo || '';
-    form.email.value = saved.email || '';
-
-    if (!gameId) {
-      $('#end-rank').textContent = 'Hors ligne : score non enregistré.';
-      return;
-    }
+    $('#end-rank').textContent = 'Enregistrement du score…';
+    $('#end-rank').className = 'muted';
     try {
       const d = await api('POST', `/api/games/${gameId}/finish`, {
-        score: result.score, distance: result.distance, papillons: result.papillons,
+        distance: result.distance, papillons: result.papillons,
         licornes: result.licornes, letters: result.letters, duration_ms: result.durationMs,
       });
       $('#end-score').textContent = d.score.toLocaleString('fr-FR');
-      $('#end-rank').textContent = `Ce score te placerait ${d.rank === 1 ? '1er' : d.rank + 'e'} du classement.`;
+      const place = `${d.rank === 1 ? '1er' : d.rank + 'e'} du classement`;
+      $('#end-rank').textContent = d.newBest
+        ? `Nouveau record personnel ! Tu es ${place}.`
+        : `Score enregistré. Ton record : ${d.best.toLocaleString('fr-FR')} pts, ${place}.`;
+      $('#end-rank').className = 'accent';
     } catch (e) {
-      form.hidden = true;
       $('#end-rank').textContent = e.message;
+      $('#end-rank').className = 'error';
     }
   }
-
-  $('#register').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const btn = form.querySelector('button');
-    const body = { pseudo: form.pseudo.value.trim(), email: form.email.value.trim() };
-    btn.disabled = true;
-    $('#register-error').hidden = true;
-    try {
-      const d = await api('POST', `/api/games/${gameId}/register`, body);
-      localStorage.setItem(ME_KEY, JSON.stringify(body));
-      form.hidden = true;
-      $('#registered').textContent = `Score enregistré ! Ton meilleur score : ${d.best.toLocaleString('fr-FR')} pts (${d.rank}${d.rank === 1 ? 'er' : 'e'}).`;
-      $('#registered').hidden = false;
-    } catch (err) {
-      $('#register-error').textContent = err.message;
-      $('#register-error').hidden = false;
-    } finally {
-      btn.disabled = false;
-    }
-  });
 
   show('home');
 })();

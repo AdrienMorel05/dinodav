@@ -1,0 +1,13 @@
+name: Restart uat deployment
+
+on:
+  workflow_dispatch:
+
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: tale/kubectl-action@v1
+        with:
+          base64-kube-config: ${{ secrets.SCALEWAY_KUBERNETES_KUBECONFIG_UAT }}
+      - run: kubectl rollout restart deployment dav-rush -n dav-rush-uat
