@@ -48,7 +48,7 @@
           <li><img data-art="lettre-D" alt=""><img data-art="lettre-A" alt=""><img data-art="lettre-V" alt=""> Une lettre par lieu <b>1&nbsp;000</b></li>
           <li>DAV complet (les 3 lettres) <b>+3</b></li>
         </ul>
-        <p class="controls"><kbd>Espace</kbd> <kbd>↑</kbd> ou tap pour sauter, deux fois pour un double saut · <kbd>P</kbd> pause · 3 vies</p>
+        <p class="controls"><kbd>Espace</kbd> <kbd>↑</kbd> ou tap pour sauter, deux fois pour un double saut · <kbd>P</kbd> pause · <kbd>R</kbd> rejouer · 3 vies</p>
       </div>
       <div class="card">
         <h2>Top 5</h2>
@@ -61,10 +61,24 @@
   <!-- Partie en cours -->
   <section id="play-screen" class="screen">
     <div id="game"></div>
-    <button class="btn small ghost" id="pause-btn">Pause</button>
+    <div class="game-controls">
+      <button class="btn small ghost" id="pause-btn">Pause</button>
+      <button class="btn small ghost" id="restart-btn" title="Touche R">Rejouer</button>
+    </div>
     <div class="overlay" id="pause" hidden>
       <p>Pause</p>
-      <button class="btn" id="resume">Reprendre</button>
+      <div class="row">
+        <button class="btn" id="resume">Reprendre</button>
+        <button class="btn ghost" id="pause-restart">Rejouer</button>
+      </div>
+    </div>
+    <div class="overlay" id="restart-confirm" hidden role="alertdialog" aria-labelledby="restart-title">
+      <p id="restart-title">Recommencer la partie&nbsp;?</p>
+      <p class="overlay-sub">La partie en cours sera perdue et ne comptera pas au classement.</p>
+      <div class="row">
+        <button class="btn" id="restart-yes">Oui, rejouer <kbd>Entrée</kbd></button>
+        <button class="btn ghost" id="restart-no">Non <kbd>Échap</kbd></button>
+      </div>
     </div>
   </section>
 

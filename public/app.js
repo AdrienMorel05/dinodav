@@ -132,6 +132,8 @@
 
   // ----- Partie -----
   async function startGame() {
+    if (game) { game.destroy(true); game = null; }
+    $('#restart-confirm').hidden = true;
     const btns = [$('#play'), $('#replay')];
     btns.forEach((b) => (b.disabled = true));
     $('#home-error').hidden = true;
@@ -158,6 +160,44 @@
   const scene = () => game?.scene.getScene('run');
   $('#pause-btn').addEventListener('click', (e) => { e.currentTarget.blur(); scene()?.togglePause(); });
   $('#resume').addEventListener('click', () => scene()?.togglePause());
+
+  // ----- Rejouer (bouton ou touche R), avec confirmation pendant une partie -----
+  let resumeAfterCancel = false;
+  function askRestart() {
+    const s = scene();
+    if (!s || s.over || !$('#restart-confirm').hidden) return;
+    resumeAfterCancel = !s.physics.world.isPaused;
+    if (resumeAfterCancel) s.togglePause();
+    $('#pause').hidden = true;
+    s.input.keyboard.enabled = false; // le jeu n'écoute plus le clavier pendant la question
+    $('#restart-confirm').hidden = false;
+    $('#restart-yes').focus();
+  }
+  function closeRestart(restart) {
+    const s = scene();
+    $('#restart-confirm').hidden = true;
+    if (restart) return startGame();
+    if (!s) return;
+    s.input.keyboard.enabled = true;
+    if (resumeAfterCancel) s.togglePause(); else $('#pause').hidden = false;
+  }
+  $('#restart-btn').addEventListener('click', (e) => { e.currentTarget.blur(); askRestart(); });
+  $('#pause-restart').addEventListener('click', askRestart);
+  $('#restart-yes').addEventListener('click', () => closeRestart(true));
+  $('#restart-no').addEventListener('click', () => closeRestart(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const active = document.querySelector('.screen.active')?.id;
+    if (!$('#restart-confirm').hidden) {
+      e.stopPropagation(); // le jeu (qui écoute la fenêtre) ne doit pas recevoir Échap/Entrée
+      if (e.key === 'Enter' || e.key.toLowerCase() === 'o') { e.preventDefault(); closeRestart(true); }
+      else if (e.key === 'Escape' || e.key.toLowerCase() === 'n') { e.preventDefault(); closeRestart(false); }
+      return;
+    }
+    if (e.key.toLowerCase() !== 'r') return;
+    if (active === 'play-screen') askRestart();
+    else if (active === 'end') startGame(); // partie déjà finie : rien à perdre, pas de question
+  });
   document.addEventListener('visibilitychange', () => {
     const s = scene();
     if (document.hidden && s && !s.over && !s.physics.world.isPaused) s.togglePause();
