@@ -27,6 +27,10 @@
           <span data-theme="prizeDetail"></span>
           <span class="prize-rule" data-theme="endText"></span>
         </div>
+        <div class="pick">
+          <span class="pick-label">Choisis ton personnage</span>
+          <div class="characters" id="characters"></div>
+        </div>
         <div class="play-row">
           <button class="btn big-btn" id="play">Jouer</button>
           <span class="my-best" id="my-best" hidden></span>
@@ -36,10 +40,6 @@
     </div>
 
     <div class="home-grid">
-      <div class="card">
-        <h2>Ton personnage</h2>
-        <div class="characters" id="characters"></div>
-      </div>
       <div class="card">
         <h2>Les points</h2>
         <ul class="points">
@@ -75,6 +75,12 @@
     <p class="muted" id="end-detail"></p>
     <p id="end-dav" class="dav-badge" hidden>DAV complet&nbsp;! +3</p>
     <p id="end-rank" class="accent"></p>
+    <div id="champion" class="champion" hidden>
+      <div class="trophy">🏆</div>
+      <p class="champion-title">Tu es 1<sup>er</sup> du classement&nbsp;!</p>
+      <p class="champion-sub">Bravo <b id="champion-name"></b>&nbsp;! Les places VIP pour Lille OSC – RC Strasbourg te tendent les bras.
+        Tiens bon jusqu'à la fin du concours&nbsp;!</p>
+    </div>
 
     <div class="row">
       <button class="btn" id="replay">Rejouer</button>

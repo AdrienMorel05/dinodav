@@ -175,6 +175,7 @@
       result.letters ? `lettres : ${result.letters.split('').join(' ')}` : 'aucune lettre',
     ].join(' · ');
     $('#end-dav').hidden = !result.davComplete;
+    $('#champion').hidden = true;
     $('#end-rank').textContent = 'Enregistrement du score…';
     $('#end-rank').className = 'muted';
     try {
@@ -188,10 +189,76 @@
         ? `Nouveau record personnel ! Tu es ${place}.`
         : `Score enregistré. Ton record : ${d.best.toLocaleString('fr-FR')} pts, ${place}.`;
       $('#end-rank').className = 'accent';
+      if (d.tookFirst) celebrate();
     } catch (e) {
       $('#end-rank').textContent = e.message;
       $('#end-rank').className = 'error';
     }
+  }
+
+  // ----- Célébration : le joueur vient de passer 1er -----
+  function celebrate() {
+    $('#champion-name').textContent = me?.name || '';
+    $('#champion').hidden = false;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    confetti(4500);
+  }
+
+  function confetti(duration) {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'confetti';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resize = () => { canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; };
+    resize();
+    addEventListener('resize', resize);
+    const colors = ['#B62181', '#E25D9B', '#F29BC4', '#4B2A7B', '#ffffff', '#ffd166'];
+    const W = () => canvas.width, H = () => canvas.height;
+    const parts = [];
+    const burst = (x, y, n, spread) => {
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * spread;
+        const v = (8 + Math.random() * 12) * dpr;
+        parts.push({
+          x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+          size: (6 + Math.random() * 8) * dpr, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4,
+          color: colors[(Math.random() * colors.length) | 0], shape: Math.random() < 0.15 ? 'butterfly' : Math.random() < 0.5 ? 'rect' : 'circle',
+          wobble: Math.random() * 6,
+        });
+      }
+    };
+    // Deux canons en bas à gauche et à droite, puis une pluie depuis le haut
+    burst(W() * 0.1, H(), 120, 1.0);
+    burst(W() * 0.9, H(), 120, 1.0);
+    setTimeout(() => burst(W() * 0.5, H() * 0.35, 140, Math.PI * 2), 350);
+    const rain = setInterval(() => { for (let i = 0; i < 8; i++) parts.push({ x: Math.random() * W(), y: -20, vx: (Math.random() - 0.5) * 2 * dpr, vy: (2 + Math.random() * 3) * dpr,
+      size: (6 + Math.random() * 7) * dpr, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, color: colors[(Math.random() * colors.length) | 0],
+      shape: Math.random() < 0.15 ? 'butterfly' : 'rect', wobble: Math.random() * 6 }); }, 90);
+    setTimeout(() => clearInterval(rain), duration - 1500);
+
+    const drawButterfly = (s) => {
+      ctx.beginPath(); ctx.arc(-s * 0.05, 0, s * 0.5, Math.PI / 2, -Math.PI / 2, true); ctx.fill();
+      ctx.beginPath(); ctx.arc(s * 0.05, 0, s * 0.5, -Math.PI / 2, Math.PI / 2); ctx.fill();
+    };
+    const start = performance.now();
+    (function frame(now) {
+      ctx.clearRect(0, 0, W(), H());
+      for (const p of parts) {
+        p.vy += 0.32 * dpr; p.vx *= 0.99; p.vy *= 0.99;
+        p.x += p.vx + Math.sin((now / 300) + p.wobble) * 0.8 * dpr; p.y += p.vy; p.rot += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color;
+        if (p.shape === 'rect') ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        else if (p.shape === 'circle') { ctx.beginPath(); ctx.arc(0, 0, p.size / 3, 0, Math.PI * 2); ctx.fill(); }
+        else drawButterfly(p.size * 1.4);
+        ctx.restore();
+      }
+      if (now - start < duration || parts.some((p) => p.y < H() + 40)) {
+        if (now - start < duration + 4000) return requestAnimationFrame(frame);
+      }
+      removeEventListener('resize', resize);
+      canvas.remove();
+    })(start);
   }
 
   show('home');

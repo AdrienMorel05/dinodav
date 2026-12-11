@@ -148,12 +148,15 @@ nav { display: flex; align-items: center; gap: 16px; }
 .big-btn { font-size: 22px; padding: 16px 56px; margin: 0; box-shadow: 0 8px 24px #b6218155; }
 .my-best { color: var(--muted); font-size: 15px; }
 .my-best b { color: var(--text); }
-.home-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; width: 100%; margin-top: 40px; }
+.home-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; width: 100%; margin-top: 40px; }
 .card { background: var(--panel); border-radius: 18px; padding: 18px 20px; text-align: left; display: flex; flex-direction: column; }
 .card h2 { margin: 0 0 14px; font-size: 16px; letter-spacing: .06em; }
-.home-grid .characters { justify-content: flex-start; gap: 12px; flex-wrap: nowrap; }
-.home-grid .perso { width: auto; flex: 1; padding: 10px 6px; }
-.home-grid .perso img { height: 90px; }
+.pick { display: flex; flex-direction: column; gap: 8px; }
+.pick-label { text-transform: uppercase; font-size: 12px; letter-spacing: .15em; color: var(--accent); font-weight: 700; }
+.pick .characters { justify-content: flex-start; gap: 12px; }
+.pick .perso { width: 120px; padding: 10px 6px 8px; }
+.pick .perso img { height: 84px; }
+.pick .perso strong { font-size: 16px; }
 .home-grid .points { margin: 0; }
 .home-grid .points li { font-size: 14px; }
 .home-grid .points img { height: 22px; }
@@ -166,5 +169,23 @@ nav { display: flex; align-items: center; gap: 16px; }
   .hero-side { align-items: center; }
   .hero .prize { text-align: center; }
   .play-row { justify-content: center; }
+  .pick { align-items: center; }
+  .pick .characters { justify-content: center; }
   .home-grid { grid-template-columns: 1fr; }
 }
+
+/* ----- Célébration : 1er du classement ----- */
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+.champion {
+  margin-top: 18px; padding: 22px 28px; border-radius: 20px; max-width: 520px;
+  background: linear-gradient(135deg, #4B2A7B, var(--primary) 55%, #F29BC4); color: #fff;
+  box-shadow: 0 0 0 4px #F29BC455, 0 18px 50px #b6218188;
+  animation: champion-pop .7s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+.champion[hidden] { display: none; }
+.trophy { font-size: 64px; line-height: 1; animation: trophy-bounce 1.2s ease-in-out .7s infinite alternate; }
+.champion-title { font-size: clamp(24px, 4.5vw, 34px); font-weight: 800; text-transform: uppercase; margin: 10px 0 6px; }
+.champion-sub { margin: 0; line-height: 1.5; }
+@keyframes champion-pop { from { transform: scale(.3) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes trophy-bounce { from { transform: translateY(0) rotate(-6deg); } to { transform: translateY(-10px) rotate(6deg) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .champion, .trophy { animation: none; } }

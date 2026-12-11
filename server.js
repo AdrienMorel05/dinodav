@@ -314,12 +314,15 @@ async function api(req, res, url) {
     Object.assign(game, { detail: result.detail, finishedAt: Date.now(), score });
 
     const p = db.players[user.discordId];
+    const rankBefore = leaderboard().find((e) => e.id === user.discordId)?.rank || null;
     p.games += 1;
     const newBest = score > p.best;
     if (newBest) { p.best = score; p.bestAt = Date.now(); }
     saveDb();
     const rank = leaderboard().find((e) => e.id === user.discordId).rank;
-    return send(res, 200, { score, best: p.best, newBest, rank });
+    // tookFirst : le joueur vient de prendre la 1re place (il ne l'avait pas avant cette partie)
+    const tookFirst = newBest && rank === 1 && rankBefore !== 1;
+    return send(res, 200, { score, best: p.best, newBest, rank, tookFirst });
   }
 
   // ----- Administration (gagnant et classement complet) : réservée aux IDs de ADMIN_DISCORD_IDS -----
