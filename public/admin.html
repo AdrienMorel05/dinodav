@@ -4,88 +4,62 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Admin · Tirage au sort</title>
+  <title>Admin · Dav Rush</title>
   <link rel="icon" type="image/svg+xml" href="assets/brand/icone-dav-rush.svg">
   <link rel="stylesheet" href="style.css">
   <script src="theme.js"></script>
   <script src="theme-apply.js" defer></script>
   <style>
-    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
-    th, td { padding: 8px; border-bottom: 1px solid #ffffff14; text-align: left; vertical-align: middle; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; text-align: left; }
+    th, td { padding: 8px; border-bottom: 1px solid #ffffff14; vertical-align: middle; }
     td .avatar { width: 24px; height: 24px; margin-right: 8px; vertical-align: middle; }
-    .winner { background: #e25d9b33; }
+    tr.winner { background: #e25d9b33; font-weight: 700; }
+    .winner-card { text-align: center; width: 100%; max-width: 520px; margin: 0 auto 24px; }
+    .winner-card .big { font-size: 32px; margin: 4px 0; }
   </style>
 </head>
 <body>
-  <section class="screen active">
-    <h1>Tirage au sort</h1>
-    <div id="denied" class="login-box" hidden>
-      <p id="denied-text"></p>
-      <a class="btn discord" href="/auth/discord">Se connecter avec Discord</a>
-    </div>
-    <form id="f" hidden>
-      <p class="muted" id="who"></p>
-      <label>Nombre de gagnants <input name="winners" type="number" min="1" value="1"></label>
-      <label>Score minimum (0 = tous) <input name="minScore" type="number" min="0" value="0"></label>
-      <label>Seulement parmi le top N (0 = tous) <input name="top" type="number" min="0" value="0"></label>
-      <div class="row">
-        <button class="btn ghost small" type="button" id="list">Voir les participants</button>
-        <button class="btn small" type="submit">Lancer le tirage</button>
+  <!-- Réservée aux comptes Discord listés dans ADMIN_DISCORD_IDS : voir le gagnant et l'identifiant Discord des joueurs pour les contacter. -->
+  <section class="screen active" style="max-width:820px">
+    <h1>Administration</h1>
+    <p class="error" id="err" hidden></p>
+    <div id="content" hidden style="width:100%">
+      <div class="card winner-card">
+        <span class="prize-label">🏆 Gagnant actuel (1er du classement)</span>
+        <p class="big" id="winner">Personne pour l’instant</p>
+        <p class="muted" id="winner-detail"></p>
+        <p class="muted" data-theme="prize"></p>
       </div>
-      <p class="error" id="err" hidden></p>
-    </form>
-    <div id="out" style="width:100%"></div>
+      <h2 id="count"></h2>
+      <div id="list"></div>
+    </div>
     <p><a href="/">← Retour au jeu</a></p>
   </section>
   <script>
     const $ = (s) => document.querySelector(s);
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const avatar = (url) => url ? `<img class="avatar" src="${esc(url)}" alt="">` : '<span class="avatar empty" style="display:inline-block"></span>';
-    const table = (rows, winners = []) => `<table><tr><th>Joueur</th><th>Meilleur score</th><th>Parties</th></tr>${
-      rows.map((p) => `<tr class="${winners.includes(p.rank) ? 'winner' : ''}"><td>${avatar(p.avatar)}${esc(p.name)} <span class="muted">@${esc(p.username)}</span></td><td>${p.score}</td><td>${p.games}</td></tr>`).join('')}</table>`;
-
-    async function call(method, path, body) {
-      $('#err').hidden = true;
-      const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw Object.assign(new Error(data.message || `Erreur ${res.status}`), { status: res.status });
-      return data;
-    }
 
     (async () => {
-      try {
-        const me = await call('GET', '/api/me');
-        if (!me.admin) throw Object.assign(new Error(), { status: 403 });
-        $('#who').textContent = `Connecté en tant que ${me.name}`;
-        $('#f').hidden = false;
-      } catch (e) {
-        $('#denied-text').textContent = e.status === 403
+      const res = await fetch('/api/admin/participants');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        $('#err').textContent = res.status === 403
           ? 'Ce compte Discord n’a pas accès à l’administration (voir ADMIN_DISCORD_IDS).'
-          : 'Connecte-toi avec un compte Discord administrateur.';
-        $('#denied').hidden = false;
-        $('#denied a').hidden = e.status === 403;
+          : (data.message || `Erreur ${res.status}`);
+        $('#err').hidden = false;
+        return;
       }
+      const list = data.participants;
+      $('#content').hidden = false;
+      $('#count').textContent = `${list.length} participant(s)`;
+      if (list[0]) {
+        $('#winner').textContent = list[0].name;
+        $('#winner-detail').textContent = `@${list[0].username} · ${list[0].score.toLocaleString('fr-FR')} pts · ${list[0].games} partie(s)`;
+      }
+      $('#list').innerHTML = `<table><tr><th>#</th><th>Joueur</th><th>Identifiant Discord</th><th>Meilleur score</th><th>Parties</th></tr>${
+        list.map((p) => `<tr class="${p.rank === 1 ? 'winner' : ''}"><td>${p.rank}</td><td>${avatar(p.avatar)}${esc(p.name)}</td><td class="muted">@${esc(p.username)}</td><td>${p.score.toLocaleString('fr-FR')}</td><td>${p.games}</td></tr>`).join('')}</table>`;
     })();
-
-    $('#list').onclick = async () => {
-      try {
-        const d = await call('GET', '/api/admin/participants');
-        const history = d.draws.length
-          ? `<h2>Tirages précédents</h2>${d.draws.map((t) => `<p class="muted">${new Date(t.at).toLocaleString('fr-FR')} par ${esc(t.by)} : ${t.winners.map((w) => esc(w.name)).join(', ')}</p>`).join('')}`
-          : '';
-        $('#out').innerHTML = `<h2>${d.participants.length} participant(s)</h2>` + table(d.participants) + history;
-      } catch (e) { $('#err').textContent = e.message; $('#err').hidden = false; }
-    };
-    $('#f').onsubmit = async (e) => {
-      e.preventDefault();
-      if (!confirm('Lancer le tirage ? Il sera enregistré.')) return;
-      const f = e.currentTarget;
-      try {
-        const d = await call('POST', '/api/admin/tirage', { winners: +f.winners.value, minScore: +f.minScore.value, top: +f.top.value });
-        $('#out').innerHTML = `<h2>🎉 ${d.winners.length} gagnant(s) parmi ${d.poolSize}</h2><p class="muted">Tirage du ${new Date(d.at).toLocaleString('fr-FR')}</p>`
-          + table(d.winners, d.winners.map((w) => w.rank));
-      } catch (err) { $('#err').textContent = err.message; $('#err').hidden = false; }
-    };
   </script>
 </body>
 </html>

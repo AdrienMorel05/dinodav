@@ -96,8 +96,6 @@ footer { text-align: center; padding: 16px; color: var(--muted); font-size: 12px
 body { background: radial-gradient(ellipse at top, #2a1f5c 0%, var(--bg) 60%) fixed; }
 .brand { display: inline-flex; align-items: center; gap: 8px; }
 .brand .logo { height: 34px; width: auto; display: block; }
-.hero-title { margin: 4px 0 8px; line-height: 0; }
-.hero-logo { width: min(380px, 80vw); height: auto; }
 h1 { font-weight: 800; }
 .btn { background: linear-gradient(135deg, #4B2A7B, var(--primary) 55%, #F29BC4); color: #fff; border-radius: 999px; }
 .btn.ghost { background: transparent; }
@@ -131,6 +129,42 @@ nav { display: flex; align-items: center; gap: 16px; }
 .avatar.small { width: 22px; height: 22px; margin-right: 8px; vertical-align: middle; }
 .avatar.empty { background: linear-gradient(135deg, #4B2A7B, var(--primary)); }
 .board li .name { display: flex; align-items: center; }
-.login-box { background: var(--panel); border-radius: 16px; padding: 18px 22px; margin: 16px 0 4px; max-width: 460px; }
-.login-box p { margin: 0 0 12px; color: var(--muted); }
 .btn.discord { background: #5865F2; display: inline-block; text-decoration: none; }
+.login-screen { justify-content: center; gap: 20px; }
+.login-logo { width: min(320px, 75vw); }
+.login-card { max-width: 420px; }
+.login-card p { color: var(--muted); margin: 0 0 14px; }
+
+/* ----- Accueil ----- */
+.screen.home { max-width: 1060px; padding-top: 28px; }
+.hero { display: grid; grid-template-columns: minmax(220px, 340px) 1fr; gap: 40px; align-items: center; width: 100%; text-align: left; }
+.hero-logo { width: 100%; height: auto; }
+.hero-side { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+.hello { margin: 0; font-size: 22px; }
+.hero .lead { margin: 0; max-width: 520px; }
+.hero .prize { margin: 0; width: 100%; max-width: 540px; text-align: left; }
+.prize-rule { color: var(--accent); font-weight: 700; font-size: 14px; }
+.play-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.big-btn { font-size: 22px; padding: 16px 56px; margin: 0; box-shadow: 0 8px 24px #b6218155; }
+.my-best { color: var(--muted); font-size: 15px; }
+.my-best b { color: var(--text); }
+.home-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; width: 100%; margin-top: 40px; }
+.card { background: var(--panel); border-radius: 18px; padding: 18px 20px; text-align: left; display: flex; flex-direction: column; }
+.card h2 { margin: 0 0 14px; font-size: 16px; letter-spacing: .06em; }
+.home-grid .characters { justify-content: flex-start; gap: 12px; flex-wrap: nowrap; }
+.home-grid .perso { width: auto; flex: 1; padding: 10px 6px; }
+.home-grid .perso img { height: 90px; }
+.home-grid .points { margin: 0; }
+.home-grid .points li { font-size: 14px; }
+.home-grid .points img { height: 22px; }
+.controls { color: var(--muted); font-size: 13px; line-height: 1.8; margin: 14px 0 0; }
+.home-grid .board li { padding: 8px 4px; font-size: 15px; }
+.see-all { margin-top: auto; padding-top: 12px; color: var(--accent); text-decoration: none; font-size: 14px; font-weight: 700; }
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; gap: 20px; text-align: center; }
+  .hero-logo { width: min(280px, 70vw); margin: 0 auto; }
+  .hero-side { align-items: center; }
+  .hero .prize { text-align: center; }
+  .play-row { justify-content: center; }
+  .home-grid { grid-template-columns: 1fr; }
+}

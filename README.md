@@ -1,7 +1,7 @@
 # Dav Rush : jeu-concours Davidson SI Nord
 
 Nicolas ou Aurore quitte les bureaux de Dav, traverse les rues de Lille
-et court jusqu'au stade Pierre-Mauroy. Connexion Discord, classement et tirage au sort. Aucune dépendance à installer.
+et court jusqu'au stade Pierre-Mauroy. Connexion Discord et classement : le 1er remporte les places. Aucune dépendance à installer.
 
 ## Points
 | Objet | Points |
@@ -25,14 +25,15 @@ et refuse les parties incohérentes. Si tu changes le barème, modifie-le **à d
 - Remplacer un dessin par une image : `GAME_CONFIG.images`, avec la clé du visuel dans `art.js`.
 
 ## Connexion Discord
-Les joueurs se connectent avec leur compte Discord (OAuth2, même principe que davinterne) :
+En ouvrant le site, on est envoyé directement sur Discord pour se connecter, puis ramené sur le jeu
+(comme davinterne). Les joueurs se connectent avec leur compte Discord (OAuth2, même principe que davinterne) :
 pas de formulaire, pas d'e-mail, le score est enregistré automatiquement à la fin de chaque partie
 et seul le meilleur score de chaque compte compte. **Pas de liste blanche** : tout compte Discord peut jouer.
 Pour limiter aux membres du serveur Discord de l'entreprise, renseigner `DISCORD_GUILD_ID` (optionnel).
 
-Le classement public n'affiche que le nom Discord et l'avatar. La page `/admin.html` (tirage au sort)
-est réservée aux comptes listés dans `ADMIN_DISCORD_IDS` et affiche aussi l'identifiant Discord
-(@pseudo) pour contacter les gagnants.
+Le classement public n'affiche que le nom Discord et l'avatar. La page `/admin.html` est réservée aux comptes listés dans `ADMIN_DISCORD_IDS` : elle affiche le gagnant
+actuel (1er du classement, ex aequo départagés par l'ancienneté du record) et l'identifiant Discord (@pseudo)
+de chaque joueur pour le contacter.
 
 ### Créer l'application Discord
 1. https://discord.com/developers/applications → *New Application* (ex. « Dav Rush »).
@@ -54,7 +55,7 @@ DEV_LOGIN=true node server.js
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | application Discord (secrets) |
 | `DISCORD_CALLBACK_URL` | `https://<host>/auth/discord/callback` |
 | `DISCORD_GUILD_ID` | optionnel : réserver le jeu aux membres de ce serveur Discord |
-| `ADMIN_DISCORD_IDS` | IDs Discord admins (tirage), séparés par des virgules |
+| `ADMIN_DISCORD_IDS` | IDs Discord ayant accès à `/admin.html`, séparés par des virgules |
 | `JWT_SECRET` | clé de signature des sessions (secret, obligatoire en production) |
 | `JWT_EXPIRES_MINUTES` | durée de session (720 par défaut) |
 | `COOKIE_SECURE` | `true` derrière HTTPS |
@@ -63,7 +64,7 @@ DEV_LOGIN=true node server.js
 | `PORT` | port HTTP (3000) |
 
 ## Structure
-- `server.js` : serveur, connexion Discord, API (parties, scores, classement, tirage). Données dans `data/db.json`.
+- `server.js` : serveur, connexion Discord, API (parties, scores, classement). Données dans `data/db.json`.
 - `public/theme.js` : nom, lot, couleurs.
 - `public/art.js` : visuels SVG.
 - `public/game.js` : le jeu (3 lieux : bureaux de Dav, rues de Lille, stade Pierre-Mauroy).
@@ -73,8 +74,8 @@ DEV_LOGIN=true node server.js
 - `public/theme-apply.js` : applique le thème aux pages.
 - `public/app.js` : écrans (accueil, partie, fin, classement), connexion et appels à l'API.
 - `public/index.html`, `style.css` : mise en page et charte (couleurs dans `:root`).
-- `public/admin.html` : participants et tirage au sort.
-- `public/reglement.html` : trame de règlement à compléter.
+- `public/admin.html` : gagnant actuel et classement complet avec identifiants Discord.
+- `public/login.html` : page de connexion (erreur Discord, après déconnexion, ou en local).
 - `Dockerfile`, `deployment/` (chart Helm), `.github/workflows/` : déploiement Kubernetes.
 
 ## API
@@ -87,8 +88,7 @@ DEV_LOGIN=true node server.js
 | POST | `/api/games` | démarre une partie (connecté), renvoie `{id}` |
 | POST | `/api/games/:id/finish` | `{distance, papillons, licornes, letters}` : calcule et enregistre le score |
 | GET | `/api/leaderboard?page=1` | classement public (meilleur score par compte) |
-| GET | `/api/admin/participants` | admin : participants et historique des tirages |
-| POST | `/api/admin/tirage` | admin : `{winners, minScore, top}`, tirage historisé |
+| GET | `/api/admin/participants` | admin : classement complet avec identifiants Discord |
 | GET | `/healthz` | sonde Kubernetes |
 
 ## Anti-triche

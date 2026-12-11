@@ -3,11 +3,6 @@
   const $ = (s) => document.querySelector(s);
   const STAGE_LABELS = { bureau: 'Resté aux bureaux de Dav', ville: 'Perdu dans les rues de Lille', stade: 'Arrivé à Pierre-Mauroy' };
   const PERSO_KEY = 'concours:perso';
-  const LOGIN_ERRORS = {
-    oauth: 'La connexion Discord a échoué. Réessaie.',
-    guild: 'Ce compte Discord n’est pas membre du serveur de l’entreprise.',
-    config: 'La connexion Discord n’est pas configurée sur ce serveur.',
-  };
   let me = null;           // joueur connecté (ou null)
   let game = null;
   let gameId = null;
@@ -39,8 +34,8 @@
     try {
       me = await api('GET', '/api/me');
     } catch (e) {
-      me = null;
-      $('#dev-login').hidden = !e.data?.devLogin;
+      // Session expirée : on recharge, le serveur renvoie vers la connexion Discord
+      if (e.status === 401) return location.reload();
     }
     renderAccount();
   }
@@ -62,25 +57,15 @@
       out.href = '/auth/logout'; out.textContent = 'Déconnexion';
       box.appendChild(out);
     }
-    $('#login-box').hidden = !!me;
-    $('#play').hidden = !me;
+    $('#hello-name').textContent = me ? me.name : '';
     $('#my-best').hidden = !me || !me.games;
     if (me && me.games) {
-      $('#my-best').textContent = `Ton meilleur score : ${me.best.toLocaleString('fr-FR')} pts${me.rank ? ` (${me.rank === 1 ? '1er' : me.rank + 'e'})` : ''}`;
+      $('#my-best').innerHTML = '';
+      $('#my-best').append('Ton record : ', Object.assign(document.createElement('b'), { textContent: `${me.best.toLocaleString('fr-FR')} pts` }),
+        me.rank ? ` · ${me.rank === 1 ? '1er' : me.rank + 'e'} du classement` : '');
     }
   }
 
-  $('#dev-login').addEventListener('click', () => {
-    const name = prompt('Nom du joueur de test :', 'Testeur');
-    if (name) location.href = `/auth/dev?name=${encodeURIComponent(name)}`;
-  });
-
-  const loginError = new URLSearchParams(location.search).get('error');
-  if (loginError) {
-    $('#login-error').textContent = LOGIN_ERRORS[loginError] || LOGIN_ERRORS.oauth;
-    $('#login-error').hidden = false;
-    history.replaceState(null, '', '/');
-  }
 
   // ----- Choix du personnage -----
   const selectedCharacter = () => localStorage.getItem(PERSO_KEY) || 'nicolas';
@@ -156,7 +141,7 @@
       btns.forEach((b) => (b.disabled = false));
       $('#home-error').textContent = e.data?.closed ? 'Le concours est terminé. Merci à tous !' : e.message;
       $('#home-error').hidden = false;
-      if (e.status === 401) { me = null; renderAccount(); }
+      if (e.status === 401) return location.reload();
       return show('home');
     }
     btns.forEach((b) => (b.disabled = false));

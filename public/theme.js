@@ -5,8 +5,9 @@
 window.THEME = {
   company: 'Davidson SI Nord',
   contestName: 'Dav Rush',
-  prize: '[X] places pour le match [Équipe A] – [Équipe B] au stade Pierre-Mauroy le [date]',
-  endText: 'Tirage au sort le [date] parmi tous les participants inscrits.',
+  prize: '2 places VIP pour le match Lille OSC – RC Strasbourg',
+  prizeDetail: 'Stade Pierre-Mauroy · 03/01/2027 à 17h15',
+  endText: 'Le meilleur au classement remportera les places !',
   logo: 'assets/brand/logo-dav-rush.svg',
 
   colors: {

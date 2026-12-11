@@ -60,14 +60,18 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const DB_FILE = path.join(CONFIG.dataDir, 'db.json');
 const AUTH_COOKIE = 'davrush_token';
 const STATE_COOKIE = 'davrush_oauth_state';
+const NEXT_COOKIE = 'davrush_next';
+// Pages réservées aux joueurs connectés : sans session, on part directement sur Discord (comme davinterne)
+const PROTECTED_PAGES = { '/': '/', '/index.html': '/', '/admin.html': '/admin.html' };
+const safeNext = (p) => (Object.values(PROTECTED_PAGES).includes(p) ? p : '/');
 
 // ---------- Stockage (fichier JSON, sur un volume persistant en production) ----------
 function loadDb() {
   try {
     const d = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    return { games: {}, players: {}, draws: [], ...d };
+    return { games: {}, players: {}, ...d };
   } catch {
-    return { games: {}, players: {}, draws: [] };
+    return { games: {}, players: {} };
   }
 }
 let db = loadDb();
@@ -152,7 +156,7 @@ function currentUser(req) {
 }
 
 /** Crée ou met à jour le joueur à partir de son profil Discord, puis ouvre la session. */
-function loginPlayer(res, discordUser) {
+function loginPlayer(req, res, discordUser, nextPage) {
   const id = String(discordUser.id);
   const avatar = discordUser.avatar && !String(discordUser.avatar).startsWith('http')
     ? `https://cdn.discordapp.com/avatars/${id}/${discordUser.avatar}.png?size=64`
@@ -164,12 +168,14 @@ function loginPlayer(res, discordUser) {
   db.players[id] = p;
   saveDb();
   const token = signToken({ sub: id });
-  redirect(res, '/', [cookie(AUTH_COOKIE, token, CONFIG.jwtExpiresMinutes * 60), cookie(STATE_COOKIE, '', 0)]);
+  const next = safeNext(nextPage || parseCookies(req)[NEXT_COOKIE]);
+  redirect(res, next, [cookie(AUTH_COOKIE, token, CONFIG.jwtExpiresMinutes * 60), cookie(STATE_COOKIE, '', 0), cookie(NEXT_COOKIE, '', 0)]);
 }
 
 // ---------- Discord OAuth2 ----------
-async function discordAuthorize(req, res) {
-  if (!CONFIG.discordClientId) return redirect(res, '/?error=config');
+async function discordAuthorize(req, res, url) {
+  if (!CONFIG.discordClientId) return redirect(res, '/login.html?error=config');
+  const next = safeNext(url.searchParams.get('next'));
   const state = crypto.randomBytes(16).toString('hex');
   const params = new URLSearchParams({
     client_id: CONFIG.discordClientId,
@@ -179,14 +185,14 @@ async function discordAuthorize(req, res) {
     state,
     prompt: 'none',
   });
-  redirect(res, `https://discord.com/oauth2/authorize?${params}`, [cookie(STATE_COOKIE, state, 600)]);
+  redirect(res, `https://discord.com/oauth2/authorize?${params}`, [cookie(STATE_COOKIE, state, 600), cookie(NEXT_COOKIE, next, 600)]);
 }
 
 async function discordCallback(req, res, url) {
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
   const expected = parseCookies(req)[STATE_COOKIE];
-  if (!code || !state || !expected || state !== expected) return redirect(res, '/?error=oauth', [cookie(STATE_COOKIE, '', 0)]);
+  if (!code || !state || !expected || state !== expected) return redirect(res, '/login.html?error=oauth', [cookie(STATE_COOKIE, '', 0)]);
 
   const tokenRes = await fetch('https://discord.com/api/v10/oauth2/token', {
     method: 'POST',
@@ -201,13 +207,13 @@ async function discordCallback(req, res, url) {
   });
   if (!tokenRes.ok) {
     console.warn(`Échec de l'échange de code Discord : ${tokenRes.status}`);
-    return redirect(res, '/?error=oauth', [cookie(STATE_COOKIE, '', 0)]);
+    return redirect(res, '/login.html?error=oauth', [cookie(STATE_COOKIE, '', 0)]);
   }
   const { access_token: accessToken } = await tokenRes.json();
   const auth = { headers: { Authorization: `Bearer ${accessToken}` } };
 
   const userRes = await fetch('https://discord.com/api/v10/users/@me', auth);
-  if (!userRes.ok) return redirect(res, '/?error=oauth', [cookie(STATE_COOKIE, '', 0)]);
+  if (!userRes.ok) return redirect(res, '/login.html?error=oauth', [cookie(STATE_COOKIE, '', 0)]);
   const discordUser = await userRes.json();
 
   if (CONFIG.discordGuildId) {
@@ -215,10 +221,10 @@ async function discordCallback(req, res, url) {
     const guilds = guildsRes.ok ? await guildsRes.json() : [];
     if (!guilds.some((g) => g.id === CONFIG.discordGuildId)) {
       console.warn(`Connexion refusée (hors serveur Discord) pour ${discordUser.id}`);
-      return redirect(res, '/?error=guild', [cookie(STATE_COOKIE, '', 0)]);
+      return redirect(res, '/login.html?error=guild', [cookie(STATE_COOKIE, '', 0)]);
     }
   }
-  loginPlayer(res, discordUser);
+  loginPlayer(req, res, discordUser);
 }
 
 // ---------- Score ----------
@@ -316,30 +322,14 @@ async function api(req, res, url) {
     return send(res, 200, { score, best: p.best, newBest, rank });
   }
 
-  // ----- Administration : réservée aux IDs Discord de ADMIN_DISCORD_IDS -----
+  // ----- Administration (classement complet avec identifiants Discord) : réservée aux IDs de ADMIN_DISCORD_IDS -----
   if (parts[1] === 'admin') {
     if (!user.admin) return send(res, 403, { message: 'Réservé aux administrateurs.' });
 
     if (req.method === 'GET' && parts[2] === 'participants') {
-      return send(res, 200, { participants: leaderboard(), draws: db.draws });
+      return send(res, 200, { participants: leaderboard() });
     }
 
-    // POST /api/admin/tirage  { winners: 2, minScore: 0, top: 0 }
-    if (req.method === 'POST' && parts[2] === 'tirage') {
-      const body = await readJson(req);
-      let pool = leaderboard();
-      if (body.minScore) pool = pool.filter((p) => p.score >= Number(body.minScore));
-      if (body.top) pool = pool.slice(0, Number(body.top));
-      const n = Math.min(Math.max(1, Number(body.winners) || 1), pool.length);
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = crypto.randomInt(i + 1);
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-      const draw = { at: new Date().toISOString(), by: user.name, poolSize: pool.length, rules: body, winners: pool.slice(0, n) };
-      db.draws.push(draw);
-      saveDb();
-      return send(res, 200, draw);
-    }
   }
 
   return send(res, 404, { message: 'Introuvable.' });
@@ -347,13 +337,15 @@ async function api(req, res, url) {
 
 // ---------- Connexion ----------
 async function auth(req, res, url) {
-  if (req.method === 'GET' && url.pathname === '/auth/discord') return discordAuthorize(req, res);
+  if (req.method === 'GET' && url.pathname === '/auth/discord') return discordAuthorize(req, res, url);
   if (req.method === 'GET' && url.pathname === '/auth/discord/callback') return discordCallback(req, res, url);
-  if (url.pathname === '/auth/logout') return redirect(res, '/', [cookie(AUTH_COOKIE, '', 0)]);
+  // Après déconnexion, page de connexion (sinon Discord reconnecterait aussitôt)
+  if (url.pathname === '/auth/logout') return redirect(res, '/login.html?out=1', [cookie(AUTH_COOKIE, '', 0)]);
   // Connexion de test (DEV_LOGIN=true, hors production) : /auth/dev?name=Test
   if (req.method === 'GET' && url.pathname === '/auth/dev' && CONFIG.devLogin) {
     const name = (url.searchParams.get('name') || 'Testeur').slice(0, 32);
-    return loginPlayer(res, { id: url.searchParams.get('id') || `dev-${name.toLowerCase()}`, username: name, global_name: name, avatar: null });
+    const devUser = { id: url.searchParams.get('id') || `dev-${name.toLowerCase()}`, username: name, global_name: name, avatar: null };
+    return loginPlayer(req, res, devUser, url.searchParams.get('next'));
   }
   return send(res, 404, { message: 'Introuvable.' });
 }
@@ -380,7 +372,11 @@ http.createServer((req, res) => {
   if (url.pathname === '/healthz') return send(res, 200, { ok: true });
   if (url.pathname.startsWith('/api/')) handler = api(req, res, url);
   else if (url.pathname.startsWith('/auth/')) handler = auth(req, res, url);
-  else return serveStatic(res, url.pathname);
+  else if (PROTECTED_PAGES[url.pathname] && !currentUser(req)) {
+    // Pas connecté : Discord directement (ou la page de connexion si Discord n'est pas configuré, en local)
+    const next = PROTECTED_PAGES[url.pathname];
+    return redirect(res, CONFIG.discordClientId ? `/auth/discord?next=${encodeURIComponent(next)}` : `/login.html?next=${encodeURIComponent(next)}`);
+  } else return serveStatic(res, url.pathname);
   handler.catch((e) => { console.error(e); if (!res.headersSent) send(res, 500, { message: 'Erreur serveur.' }); });
 }).listen(CONFIG.port, () => {
   console.log(`Dav Rush : http://localhost:${CONFIG.port}  (admin : /admin.html)`);

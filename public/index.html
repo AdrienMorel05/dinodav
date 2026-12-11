@@ -14,41 +14,48 @@
   </header>
 
   <!-- Accueil -->
-  <section id="home" class="screen active">
-    <p class="kicker" data-theme="company"></p>
-    <h1 class="hero-title"><img src="assets/brand/logo-dav-rush.svg" alt="Dav Rush" class="hero-logo"></h1>
-    <p class="lead">Le match va commencer et tu es encore aux bureaux de Dav&nbsp;! Traverse les rues
-      de Lille jusqu'au stade Pierre-Mauroy en ramassant un maximum de papillons.</p>
-    <div class="prize">
-      <span class="prize-label">🎟 À gagner</span>
-      <strong data-theme="prize"></strong>
-      <span class="muted" data-theme="endText"></span>
+  <section id="home" class="screen active home">
+    <div class="hero">
+      <img src="assets/brand/logo-dav-rush.svg" alt="Dav Rush" class="hero-logo">
+      <div class="hero-side">
+        <p class="hello">Salut <b id="hello-name"></b>&nbsp;👋</p>
+        <p class="lead">Le match va commencer et tu es encore aux bureaux de Dav&nbsp;! Cours jusqu'au
+          stade Pierre-Mauroy en ramassant un maximum de papillons.</p>
+        <div class="prize">
+          <span class="prize-label">🎟 À gagner</span>
+          <strong data-theme="prize"></strong>
+          <span data-theme="prizeDetail"></span>
+          <span class="prize-rule" data-theme="endText"></span>
+        </div>
+        <div class="play-row">
+          <button class="btn big-btn" id="play">Jouer</button>
+          <span class="my-best" id="my-best" hidden></span>
+        </div>
+        <p class="error" id="home-error" hidden></p>
+      </div>
     </div>
-    <h2>Choisis ton personnage</h2>
-    <div class="characters" id="characters"></div>
-    <ul class="points">
-      <li><img data-art="papillon" alt=""> Papillon <b>100</b></li>
-      <li><img data-art="licorne" alt=""> Licorne (rare) + triple saut pendant 10 s <b>500</b></li>
-      <li><img data-art="lettre-D" alt=""><img data-art="lettre-A" alt=""><img data-art="lettre-V" alt=""> Une lettre par lieu, très dure à attraper <b>1&nbsp;000</b></li>
-      <li>Les 3 lettres dans la même partie : DAV complet <b>+3</b></li>
-    </ul>
-    <ul class="rules">
-      <li><kbd>Espace</kbd> / <kbd>↑</kbd> / tap : sauter (double saut possible)</li>
-      <li>Maintiens pour sauter plus haut</li>
-      <li>3 vies · une chute dans un trou = fin de partie</li>
-      <li><kbd>P</kbd> : pause</li>
-    </ul>
-    <div id="login-box" class="login-box" hidden>
-      <p>Connecte-toi avec ton compte Discord pour jouer et enregistrer tes scores.</p>
-      <a class="btn discord" href="/auth/discord">Se connecter avec Discord</a>
-      <button class="btn small ghost" id="dev-login" type="button" hidden>Connexion de test (local)</button>
-      <p class="error" id="login-error" hidden></p>
+
+    <div class="home-grid">
+      <div class="card">
+        <h2>Ton personnage</h2>
+        <div class="characters" id="characters"></div>
+      </div>
+      <div class="card">
+        <h2>Les points</h2>
+        <ul class="points">
+          <li><img data-art="papillon" alt=""> Papillon <b>100</b></li>
+          <li><img data-art="licorne" alt=""> Licorne&nbsp;: triple saut 10&nbsp;s <b>500</b></li>
+          <li><img data-art="lettre-D" alt=""><img data-art="lettre-A" alt=""><img data-art="lettre-V" alt=""> Une lettre par lieu <b>1&nbsp;000</b></li>
+          <li>DAV complet (les 3 lettres) <b>+3</b></li>
+        </ul>
+        <p class="controls"><kbd>Espace</kbd> <kbd>↑</kbd> ou tap pour sauter, deux fois pour un double saut · <kbd>P</kbd> pause · 3 vies</p>
+      </div>
+      <div class="card">
+        <h2>Top 5</h2>
+        <ol class="board" id="top5"></ol>
+        <a href="#" class="see-all" data-go="board">Voir tout le classement →</a>
+      </div>
     </div>
-    <p class="accent" id="my-best" hidden></p>
-    <button class="btn" id="play" hidden>Jouer</button>
-    <p class="error" id="home-error" hidden></p>
-    <h2>Top 5</h2>
-    <ol class="board" id="top5"></ol>
   </section>
 
   <!-- Partie en cours -->
@@ -87,7 +94,7 @@
     <button class="btn" data-go="home">Retour</button>
   </section>
 
-  <footer><span data-theme="company"></span> · Jeu interne · <a href="reglement.html">Règlement</a></footer>
+  <footer><span data-theme="company"></span> · Jeu interne</footer>
 
   <script src="theme.js"></script>
   <script src="art.js"></script>

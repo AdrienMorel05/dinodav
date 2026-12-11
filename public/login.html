@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion · Dav Rush</title>
+  <link rel="icon" type="image/svg+xml" href="assets/brand/icone-dav-rush.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Affichée seulement si la connexion Discord a échoué, après une déconnexion,
+       ou en local quand Discord n'est pas configuré. Sinon, le site envoie directement sur Discord. -->
+  <section class="screen active login-screen">
+    <img src="assets/brand/logo-dav-rush.svg" alt="Dav Rush" class="login-logo">
+    <div class="card login-card">
+      <p id="msg">Connecte-toi avec ton compte Discord pour jouer.</p>
+      <p class="error" id="err" hidden></p>
+      <a class="btn discord" id="discord" href="/auth/discord">Se connecter avec Discord</a>
+      <button class="btn small ghost" id="dev" type="button" hidden>Connexion de test (local)</button>
+    </div>
+  </section>
+  <footer>Davidson SI Nord · Jeu interne</footer>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const next = q.get('next') || '/';
+    const ERRORS = {
+      oauth: 'La connexion Discord a échoué. Réessaie.',
+      guild: 'Ce compte Discord n’est pas membre du serveur Discord de l’entreprise.',
+      config: 'La connexion Discord n’est pas encore configurée sur ce serveur.',
+    };
+    document.getElementById('discord').href = '/auth/discord?next=' + encodeURIComponent(next);
+    if (q.get('out')) document.getElementById('msg').textContent = 'Tu es déconnecté. À bientôt sur la piste !';
+    if (q.get('error')) {
+      const err = document.getElementById('err');
+      err.textContent = ERRORS[q.get('error')] || ERRORS.oauth;
+      err.hidden = false;
+    }
+    // Connexion de test (DEV_LOGIN, jamais en production)
+    fetch('/api/me').then((r) => r.json()).then((d) => {
+      if (d.id) return location.replace(next);
+      if (!d.devLogin) return;
+      const dev = document.getElementById('dev');
+      dev.hidden = false;
+      dev.onclick = () => {
+        const name = prompt('Nom du joueur de test :', 'Testeur');
+        if (name) location.href = `/auth/dev?name=${encodeURIComponent(name)}&next=${encodeURIComponent(next)}`;
+      };
+    });
+  </script>
+</body>
+</html>
