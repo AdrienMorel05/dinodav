@@ -61,8 +61,9 @@
     $('#my-best').hidden = !me || !me.games;
     if (me && me.games) {
       $('#my-best').innerHTML = '';
-      $('#my-best').append('Ton record : ', Object.assign(document.createElement('b'), { textContent: `${me.best.toLocaleString('fr-FR')} pts` }),
-        me.rank ? ` · ${me.rank === 1 ? '1er' : me.rank + 'e'} du classement` : '');
+      const best = document.createElement('b');
+      $('#my-best').append('Ton record : ', best, me.rank ? ` · ${me.rank === 1 ? '1er' : me.rank + 'e'} du classement` : '');
+      if (window.Motion) window.Motion.countUp(best, me.best, ' pts'); else best.textContent = `${me.best.toLocaleString('fr-FR')} pts`;
     }
   }
 
@@ -79,6 +80,7 @@
       b.setAttribute('aria-pressed', String(id === selectedCharacter()));
       b.innerHTML = '<img alt=""><strong></strong>';
       b.querySelector('img').src = window.ART.assets[id + '-run-0'].uri;
+      b.querySelector('img').dataset.id = id; // motion.js le fait courir quand il est sélectionné
       b.querySelector('strong').textContent = look.name;
       b.addEventListener('click', () => { localStorage.setItem(PERSO_KEY, id); renderCharacters(); });
       box.appendChild(b);
@@ -89,6 +91,8 @@
   // ----- Écrans -----
   function show(id) {
     document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
+    document.body.dataset.screen = id;
+    if (id === 'home') window.Motion?.replayEntrance($('#home'));
     if (id !== 'play-screen' && game) { game.destroy(true); game = null; }
     if (id === 'home') { loadTop5(); loadMe(); }
     if (id === 'board') loadBoard(boardPage);
@@ -103,8 +107,9 @@
       ol.innerHTML = '<li class="empty">Personne pour l’instant. À toi de jouer&nbsp;!</li>';
       return;
     }
-    for (const e of entries) {
+    for (const [i, e] of entries.entries()) {
       const li = document.createElement('li');
+      li.style.setProperty('--i', i);
       if (me && e.name === me.name && e.score === me.best) li.className = 'me';
       li.innerHTML = '<span class="rank"></span><span class="name"></span><span class="pts"></span>';
       li.querySelector('.rank').textContent = `${e.rank}.`;

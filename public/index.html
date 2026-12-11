@@ -14,9 +14,9 @@
   </header>
 
   <!-- Accueil -->
-  <section id="home" class="screen active home">
+  <section id="home" class="screen active home enter">
     <div class="hero">
-      <img src="assets/brand/logo-dav-rush.svg" alt="Dav Rush" class="hero-logo">
+      <div class="hero-logo-wrap"><img src="assets/brand/logo-dav-rush.svg" alt="Dav Rush" class="hero-logo"></div>
       <div class="hero-side">
         <p class="hello">Salut <b id="hello-name"></b>&nbsp;👋</p>
         <p class="lead">Le match va commencer et tu es encore aux bureaux de Dav&nbsp;! Cours jusqu'au
@@ -43,9 +43,9 @@
       <div class="card">
         <h2>Les points</h2>
         <ul class="points">
-          <li><img data-art="papillon" alt=""> Papillon <b>100</b></li>
-          <li><img data-art="licorne" alt=""> Licorne&nbsp;: triple saut 10&nbsp;s <b>500</b></li>
-          <li><img data-art="lettre-D" alt=""><img data-art="lettre-A" alt=""><img data-art="lettre-V" alt=""> Une lettre par lieu <b>1&nbsp;000</b></li>
+          <li><img data-art="papillon" alt="" class="ico-flap"> Papillon <b>100</b></li>
+          <li><img data-art="licorne" alt="" class="ico-bob"> Licorne&nbsp;: triple saut 10&nbsp;s <b>500</b></li>
+          <li><img data-art="lettre-D" alt="" class="ico-wave"><img data-art="lettre-A" alt="" class="ico-wave"><img data-art="lettre-V" alt="" class="ico-wave"> Une lettre par lieu <b>1&nbsp;000</b></li>
           <li>DAV complet (les 3 lettres) <b>+3</b></li>
         </ul>
         <p class="controls"><kbd>Espace</kbd> <kbd>↑</kbd> ou tap pour sauter, deux fois pour un double saut · <kbd>P</kbd> pause · <kbd>R</kbd> rejouer · 3 vies</p>
@@ -121,6 +121,7 @@
   <script src="vendor/phaser.min.js"></script>
   <script src="game.js"></script>
   <script src="theme-apply.js"></script>
+  <script src="motion.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
