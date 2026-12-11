@@ -1,23 +1,25 @@
 /* ================================================================
- *  THÈME DU CONCOURS : c'est le seul fichier à modifier pour
- *  changer le nom, le lot et les couleurs (site + jeu).
+ *  THÈME DU CONCOURS : nom, lot, couleurs (site + jeu).
+ *  Charte Davidson SI Nord (mêmes valeurs que DrawVidson).
  * ================================================================ */
 window.THEME = {
-  company: 'Mon Entreprise',                 // nom de l'entreprise
-  contestName: 'Le Rush du Match',           // nom du concours
-  prize: '[X] places pour le match [Équipe A] – [Équipe B] du [date]',
+  company: 'Davidson SI Nord',
+  contestName: 'Le Rush du Match',
+  prize: '[X] places pour le match [Équipe A] – [Équipe B] au stade Pierre-Mauroy le [date]',
   endText: 'Tirage au sort le [date] parmi tous les participants inscrits.',
+  logo: 'assets/brand/papillon.png',
 
   colors: {
-    primary: '#1e5aa8',    // couleur principale (chemise du joueur, boutons secondaires, panneaux du stade)
-    secondary: '#ffc93c',  // couleur d'accent (billets, titres, bouton Jouer)
-    dark: '#0b1220',       // fond du site
+    primary: '#B62181',    // magenta Davidson
+    secondary: '#E25D9B',  // rose pastel (accents sur fond sombre)
+    violet: '#4B2A7B',     // départ du dégradé du papillon
+    pink: '#F29BC4',       // fin du dégradé du papillon
+    dark: '#131033',       // bleu nuit Davidson
   },
 
-  // Bandeaux affichés quand le joueur change de décor
   stageBanners: {
-    bureau: 'Vite, le match commence !',
-    ville: 'Direction le stade !',
-    stade: 'Bienvenue au stade !',
+    bureau: 'Le match commence, file au stade !',
+    ville: 'Les rues de Lille !',
+    stade: 'Stade Pierre-Mauroy !',
   },
 };

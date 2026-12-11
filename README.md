@@ -1,16 +1,28 @@
-# Le Rush du Match : jeu-concours interne
+# Le Rush du Match : jeu-concours Davidson SI Nord
 
-Un salarié quitte le bureau, traverse la ville et court jusqu'au stade en ramassant des billets.
-Classement + tirage au sort. Aucune dépendance à installer.
+Nicolas (le directeur) ou Aurore (la RH) quitte les bureaux de Dav, traverse les rues de Lille
+et court jusqu'au stade Pierre-Mauroy. Classement + tirage au sort. Aucune dépendance à installer.
 
-## Personnaliser en 30 secondes : `public/theme.js`
-- `company`, `contestName`, `prize`, `endText` : textes affichés sur le site, le règlement et l'admin.
-- `colors.primary` / `colors.secondary` / `colors.dark` : couleurs du site **et** du jeu
-  (chemise et cravate du joueur, billets, panneaux et supporters du stade).
-- `stageBanners` : messages affichés à chaque changement de décor.
+## Points
+| Objet | Points |
+|---|---|
+| Papillon rose (logo Davidson), partout sur le parcours | 100 |
+| Licorne rose, rare (une toutes les 22 à 35 s) | 500 |
+| Lettre D (bureaux), A (Lille), V (stade) : une par lieu, au-dessus d'un grand trou, double saut parfait obligatoire | 1 000 |
+| Les trois lettres dans la même partie : « DAV complet » + animation | +3 |
+| Distance | 1 pt tous les 10 px |
 
-Gameplay (vitesse, vies, points, distance de chaque décor) : `GAME_CONFIG` en haut de `public/game.js`.
-Pour remplacer un dessin par une vraie image : `GAME_CONFIG.images` (liste des clés en tête de `game.js`).
+Le serveur recalcule le score à partir des objets ramassés (il ignore le score envoyé par le navigateur)
+et refuse les parties incohérentes. Si tu changes le barème, modifie-le **à deux endroits** :
+`GAME_CONFIG.points` dans `public/game.js` et `CONFIG.points` dans `server.js`.
+
+## Personnaliser
+- `public/theme.js` : nom du concours, lot, couleurs (charte Davidson SI Nord, mêmes valeurs que DrawVidson).
+- `public/art.js` : tous les visuels en SVG (personnages, papillon, licorne, lettres, obstacles, décors).
+  Les apparences de Nicolas et Aurore sont dans `LOOKS` (provisoires, à affiner avec leurs photos).
+- `public/game.js` → `GAME_CONFIG` : vitesse, vies, points, fréquence des licornes,
+  hauteur des lettres (`letterHeight` : plus c'est haut, plus c'est dur), obstacles de chaque lieu.
+- Remplacer un dessin par une image : `GAME_CONFIG.images`, avec la clé du visuel dans `art.js`.
 
 ## Lancer
 ```
@@ -25,7 +37,9 @@ Variables d'environnement : `PORT`, `ADMIN_KEY` (clé admin, **à changer**, dé
 ## Structure
 - `server.js` : serveur + API (parties, scores, classement, tirage). Données dans `data/db.json`.
 - `public/theme.js` : nom, lot, couleurs.
-- `public/game.js` : le jeu (3 décors : bureau, ville, stade).
+- `public/art.js` : visuels SVG.
+- `public/game.js` : le jeu (3 lieux : bureaux de Dav, rues de Lille, stade Pierre-Mauroy).
+- `public/assets/` : logo papillon et police Figtree (licence libre OFL).
 - `public/theme-apply.js` : applique le thème aux pages.
 - `public/app.js` : écrans (accueil, partie, fin, classement) et appels à l'API.
 - `public/index.html`, `style.css` : mise en page et charte (couleurs dans `:root`).
@@ -36,16 +50,16 @@ Variables d'environnement : `PORT`, `ADMIN_KEY` (clé admin, **à changer**, dé
 | Méthode | Route | Rôle |
 |---|---|---|
 | POST | `/api/games` | démarre une partie, renvoie `{id}` |
-| POST | `/api/games/:id/finish` | `{score}` : fin de partie, renvoie le rang estimé |
+| POST | `/api/games/:id/finish` | `{distance, papillons, licornes, letters}` : fin de partie, renvoie le score calculé et le rang |
 | POST | `/api/games/:id/register` | `{pseudo, email}` : enregistre le score |
 | GET | `/api/leaderboard?page=1` | classement (meilleur score par e-mail) |
 | GET | `/api/admin/participants?key=…` | liste complète |
 | POST | `/api/admin/tirage?key=…` | `{winners, minScore, top}` : tirage, historisé |
 
 ## Anti-triche
-Le serveur chronomètre chaque partie et refuse un score supérieur à `maxPointsPerSecond`
-× la durée réelle. C'est une protection simple : un joueur motivé peut encore tricher en
-appelant l'API à la main. Pour un enjeu interne, c'est généralement suffisant.
+Le serveur chronomètre chaque partie et vérifie que la distance, le nombre de papillons, de licornes
+et les lettres sont possibles pour la durée réelle jouée. Un joueur motivé peut encore tricher en
+appelant l'API à la main, mais pas en gonflant simplement son score.
 
 ## Mise en ligne
 Toute machine avec Node 18+ (VM interne, Render, Railway…). Mettre un HTTPS devant et

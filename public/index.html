@@ -8,7 +8,7 @@
 </head>
 <body>
   <header class="top">
-    <a href="#" data-go="home" class="brand">⚽ <span data-theme="contestName"></span></a>
+    <a href="#" data-go="home" class="brand"><img src="assets/brand/papillon.png" alt="" class="logo"> <span data-theme="contestName"></span></a>
     <nav><a href="#" data-go="board">Classement</a></nav>
   </header>
 
@@ -16,13 +16,21 @@
   <section id="home" class="screen active">
     <p class="kicker" data-theme="company"></p>
     <h1><span data-theme="contestName"></span><br><span class="accent">Cours jusqu'au stade&nbsp;!</span></h1>
-    <p class="lead">Le match va commencer et tu es encore au bureau&nbsp;! Traverse la ville,
-      évite les obstacles, ramasse un maximum de billets et grimpe au classement.</p>
+    <p class="lead">Le match va commencer et tu es encore aux bureaux de Dav&nbsp;! Traverse les rues
+      de Lille jusqu'au stade Pierre-Mauroy en ramassant un maximum de papillons.</p>
     <div class="prize">
       <span class="prize-label">🎟 À gagner</span>
       <strong data-theme="prize"></strong>
       <span class="muted" data-theme="endText"></span>
     </div>
+    <h2>Choisis ton personnage</h2>
+    <div class="characters" id="characters"></div>
+    <ul class="points">
+      <li><img data-art="papillon" alt=""> Papillon <b>100</b></li>
+      <li><img data-art="licorne" alt=""> Licorne (rare) <b>500</b></li>
+      <li><img data-art="lettre-D" alt=""><img data-art="lettre-A" alt=""><img data-art="lettre-V" alt=""> Une lettre par lieu, très dure à attraper <b>1&nbsp;000</b></li>
+      <li>Les 3 lettres dans la même partie : DAV complet <b>+3</b></li>
+    </ul>
     <ul class="rules">
       <li><kbd>Espace</kbd> / <kbd>↑</kbd> / tap : sauter (double saut possible)</li>
       <li>Maintiens pour sauter plus haut</li>
@@ -50,6 +58,7 @@
     <h1>Partie terminée</h1>
     <p class="big"><span id="end-score">0</span> pts</p>
     <p class="muted" id="end-detail"></p>
+    <p id="end-dav" class="dav-badge" hidden>DAV complet&nbsp;! +3</p>
     <p id="end-rank" class="accent"></p>
 
     <form id="register">
@@ -82,6 +91,7 @@
   <footer><span data-theme="company"></span> · Jeu interne · <a href="reglement.html">Règlement</a></footer>
 
   <script src="theme.js"></script>
+  <script src="art.js"></script>
   <script src="vendor/phaser.min.js"></script>
   <script src="game.js"></script>
   <script src="theme-apply.js"></script>

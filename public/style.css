@@ -1,15 +1,20 @@
+@font-face { font-family: 'Figtree'; font-weight: 400; font-display: swap; src: url('assets/fonts/figtree-400.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 600; font-display: swap; src: url('assets/fonts/figtree-600.woff2') format('woff2'); }
+@font-face { font-family: 'Figtree'; font-weight: 800; font-display: swap; src: url('assets/fonts/figtree-800.woff2') format('woff2'); }
+
 :root {
-  --bg: #0b1220;
-  --panel: #16213e;
+  --bg: #131033;
+  --panel: #221d52;
+  --primary: #B62181;
   --text: #f4f4f8;
   --muted: #9aa3b8;
-  --accent: #ffc93c;
+  --accent: #E25D9B;
   --danger: #e94560;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: 'Figtree', system-ui, -apple-system, "Segoe UI", sans-serif;
   background: var(--bg);
   color: var(--text);
   display: flex; flex-direction: column; min-height: 100dvh;
@@ -86,3 +91,30 @@ footer { text-align: center; padding: 16px; color: var(--muted); font-size: 12px
 .prize .muted { font-size: 13px; }
 .top { border-bottom: 3px solid var(--primary); }
 .btn.ghost { border-color: var(--primary); }
+
+/* ----- Davidson ----- */
+body { background: radial-gradient(ellipse at top, #2a1f5c 0%, var(--bg) 60%) fixed; }
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand .logo { height: 28px; width: auto; }
+h1 { font-weight: 800; }
+.btn { background: linear-gradient(135deg, #4B2A7B, var(--primary) 55%, #F29BC4); color: #fff; border-radius: 999px; }
+.btn.ghost { background: transparent; }
+.characters { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+.perso {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; width: 150px; padding: 14px 10px 12px;
+  background: var(--panel); color: var(--text); border: 3px solid transparent; border-radius: 16px; cursor: pointer;
+  font: inherit; transition: transform .15s, border-color .15s;
+}
+.perso img { height: 110px; width: auto; }
+.perso strong { font-size: 18px; }
+.perso span { font-size: 13px; color: var(--muted); }
+.perso:hover { transform: translateY(-2px); }
+.perso.selected { border-color: var(--accent); box-shadow: 0 0 0 4px #e25d9b33; }
+.points { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 8px; text-align: left; }
+.points li { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.points img { height: 26px; }
+.points b { color: var(--text); margin-left: auto; padding-left: 12px; }
+.dav-badge {
+  display: inline-block; padding: 6px 16px; border-radius: 999px; font-weight: 800; letter-spacing: .05em;
+  background: linear-gradient(135deg, #4B2A7B, var(--primary), #F29BC4); color: #fff;
+}

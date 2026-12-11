@@ -2,7 +2,28 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   const ME_KEY = 'concours:me';
-  const STAGE_LABELS = { bureau: 'Arrêté au bureau', ville: 'Arrêté en ville', stade: 'Arrivé au stade' };
+  const STAGE_LABELS = { bureau: 'Resté aux bureaux de Dav', ville: 'Perdu dans les rues de Lille', stade: 'Arrivé à Pierre-Mauroy' };
+  const PERSO_KEY = 'concours:perso';
+
+  // ----- Choix du personnage -----
+  const selectedCharacter = () => localStorage.getItem(PERSO_KEY) || 'nicolas';
+  function renderCharacters() {
+    const box = $('#characters');
+    box.innerHTML = '';
+    for (const [id, look] of Object.entries(window.ART.characters)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'perso' + (id === selectedCharacter() ? ' selected' : '');
+      b.setAttribute('aria-pressed', String(id === selectedCharacter()));
+      b.innerHTML = '<img alt=""><strong></strong><span></span>';
+      b.querySelector('img').src = window.ART.assets[id + '-run-0'].uri;
+      b.querySelector('strong').textContent = look.name;
+      b.querySelector('span').textContent = look.role;
+      b.addEventListener('click', () => { localStorage.setItem(PERSO_KEY, id); renderCharacters(); });
+      box.appendChild(b);
+    }
+  }
+  renderCharacters();
   let game = null;
   let gameId = null;
   let boardPage = 1;
@@ -83,7 +104,8 @@
     btns.forEach((b) => (b.disabled = false));
     show('play-screen');
     $('#pause').hidden = true;
-    game = window.createGame('game');
+    window.GAME_CONFIG.character = selectedCharacter();
+    game = await window.createGame('game');
     game.events.on('gameover', (r) => setTimeout(() => endGame(r), 900));
     game.events.on('pause', (paused) => { $('#pause').hidden = !paused; });
   }
@@ -101,7 +123,15 @@
   async function endGame(result) {
     show('end');
     $('#end-score').textContent = result.score.toLocaleString('fr-FR');
-    $('#end-detail').textContent = `${STAGE_LABELS[result.stage] || ""} · ${Math.round(result.distance / 10)} m · ${result.tickets} billet${result.tickets > 1 ? "s" : ""}`;
+    const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+    $('#end-detail').textContent = [
+      STAGE_LABELS[result.stage] || '',
+      `${Math.round(result.distance / 10)} m`,
+      plural(result.papillons, 'papillon'),
+      plural(result.licornes, 'licorne'),
+      result.letters ? `lettres : ${result.letters.split('').join(' ')}` : 'aucune lettre',
+    ].join(' · ');
+    $('#end-dav').hidden = !result.davComplete;
     $('#end-rank').textContent = '';
     $('#registered').hidden = true;
     $('#register-error').hidden = true;
@@ -116,7 +146,11 @@
       return;
     }
     try {
-      const d = await api('POST', `/api/games/${gameId}/finish`, { score: result.score, duration_ms: result.durationMs });
+      const d = await api('POST', `/api/games/${gameId}/finish`, {
+        score: result.score, distance: result.distance, papillons: result.papillons,
+        licornes: result.licornes, letters: result.letters, duration_ms: result.durationMs,
+      });
+      $('#end-score').textContent = d.score.toLocaleString('fr-FR');
       $('#end-rank').textContent = `Ce score te placerait ${d.rank === 1 ? '1er' : d.rank + 'e'} du classement.`;
     } catch (e) {
       form.hidden = true;

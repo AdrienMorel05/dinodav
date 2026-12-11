@@ -1,15 +1,11 @@
-/* « Le Rush du Match » : un salarié quitte le bureau, traverse la ville
- * et court jusqu'au stade en ramassant des billets.
+/* « Le Rush du Match » — Davidson SI Nord
+ * Nicolas ou Aurore quitte les bureaux de Dav, traverse les rues de Lille
+ * et court jusqu'au stade Pierre-Mauroy.
  *
- * Réglages de jeu : GAME_CONFIG ci-dessous.
- * Nom, lot, couleurs : theme.js.
- * Visuels : tout est dessiné par le code. Pour utiliser une image à la place,
- * indique son chemin dans GAME_CONFIG.images avec la même clé, par ex.
- *   images: { 'p-run-0': 'assets/joueur-1.png', 'billet': 'assets/billet.png' }
- * Clés disponibles : p-run-0, p-run-1, p-jump, billet,
- *   chaise, carton, imprimante, avion, cone, poubelle, pigeon,
- *   plot, ballon, haie, ballon-air, ground-<décor>, far-<décor>, near-<décor>
- *   (décor = bureau, ville ou stade). */
+ * Réglages de jeu : GAME_CONFIG ci-dessous. Nom, lot, couleurs : theme.js.
+ * Visuels : art.js. Pour remplacer un visuel par une image, indique son
+ * chemin dans GAME_CONFIG.images avec la même clé que dans art.js, ex. :
+ *   images: { 'nicolas-run-0': 'assets/nicolas-1.png', papillon: 'assets/papillon.png' } */
 window.GAME_CONFIG = {
   width: 960,
   height: 540,
@@ -22,13 +18,25 @@ window.GAME_CONFIG = {
   speedMax: 760,
   speedGain: 9,
   lives: 3,
-  ticketPoints: 10,
-  pointsPerPixel: 0.1,
-  // Distance (en pixels) à laquelle commence chaque décor
+  character: 'nicolas',
+
+  // Points (le serveur recalcule le score avec les mêmes valeurs : server.js)
+  points: { papillon: 100, licorne: 500, lettre: 1000, davComplet: 3, parPixel: 0.1 },
+
+  // Une licorne toutes les X à Y secondes de jeu
+  unicornEvery: [22, 35],
+
+  // Hauteur (px au-dessus du sol) des lettres D-A-V et amplitude de leur va-et-vient.
+  // Plus c'est haut, plus il faut un double saut parfait.
+  letterHeight: 285,
+  letterSwing: 36,
+
+  // Décors : distance de départ (px), obstacles au sol et volants,
+  // et zone (px) où apparaît la lettre du décor.
   stages: [
-    { key: 'bureau', from: 0, ground: ['chaise', 'carton', 'imprimante'], flyer: 'avion' },
-    { key: 'ville', from: 7000, ground: ['cone', 'poubelle'], flyer: 'pigeon' },
-    { key: 'stade', from: 18000, ground: ['plot', 'ballon', 'haie'], flyer: 'ballon-air' },
+    { key: 'bureau', from: 0, ground: ['chaise', 'carton', 'cafe'], flyers: ['nerf'], letter: 'D', letterZone: [2600, 6000] },
+    { key: 'ville', from: 7000, ground: ['pave', 'velo', 'cone'], flyers: ['biere', 'welsh'], letter: 'A', letterZone: [9500, 16000] },
+    { key: 'stade', from: 18000, ground: ['plot', 'ballon', 'haie'], flyers: ['ballon-air'], letter: 'V', letterZone: [20500, 27000] },
   ],
   images: {},
 };
@@ -37,252 +45,87 @@ window.GAME_CONFIG = {
   const C = window.GAME_CONFIG;
   const T = window.THEME;
   const hex = (s) => parseInt(String(s).replace('#', ''), 16);
-  const PRIMARY = hex(T.colors.primary);
-  const SECONDARY = hex(T.colors.secondary);
-
+  const FONT = 'Figtree, system-ui, -apple-system, "Segoe UI", sans-serif';
   const SKIES = {
-    bureau: [0x2a3350, 0x1c2238],
-    ville: [0x2d3a7a, 0xe9765b],
-    stade: [0x050817, 0x16213e],
+    bureau: [0x1a1640, 0x2a2452],
+    ville: [hex(T.colors.dark), 0xb0406f],
+    stade: [0x05040f, hex(T.colors.dark)],
   };
 
-  // ---------- Dessins (formes simples, remplaçables par des images) ----------
-  const DRAW = {
-    // Joueur : 3 poses (course A, course B, saut)
-    player(g, pose) {
-      const skin = 0xf1c27d, hair = 0x3b2a1a, pants = 0x2b2b3a, shoe = 0x111111;
-      const limbs = {
-        a: { arms: [[15, 21, 8, 31], [25, 21, 32, 28]], legs: [[16, 36, 9, 48], [23, 36, 29, 48]] },
-        b: { arms: [[15, 21, 10, 28], [25, 21, 30, 31]], legs: [[16, 36, 19, 49], [23, 36, 18, 49]] },
-        jump: { arms: [[15, 21, 7, 14], [25, 21, 33, 14]], legs: [[16, 36, 11, 43], [23, 36, 31, 41]] },
-      }[pose];
-      g.lineStyle(6, pants);
-      for (const [x1, y1, x2, y2] of limbs.legs) {
-        g.lineBetween(x1, y1, x2, y2);
-        g.fillStyle(shoe).fillRoundedRect(x2 - 3, y2 - 2, 9, 4, 2);
-      }
-      g.fillStyle(PRIMARY).fillRoundedRect(11, 17, 18, 21, 4);
-      g.fillStyle(0xffffff).fillTriangle(15, 17, 20, 22, 25, 17);
-      g.fillStyle(SECONDARY).fillRect(19, 21, 3, 11);
-      g.lineStyle(5, PRIMARY);
-      for (const [x1, y1, x2, y2] of limbs.arms) g.lineBetween(x1, y1, x2, y2);
-      g.fillStyle(skin);
-      for (const [, , x2, y2] of limbs.arms) g.fillCircle(x2, y2, 3);
-      g.fillCircle(20, 9, 8);
-      g.fillStyle(hair).fillRect(12, 1, 16, 5).fillRect(12, 1, 4, 9);
-      g.fillStyle(0x222222).fillCircle(24, 9, 1.5);
-    },
-    billet(g) {
-      g.fillStyle(SECONDARY).fillRoundedRect(0, 0, 30, 18, 3);
-      g.fillStyle(0x000000, 0.25).fillCircle(0, 9, 4).fillCircle(30, 9, 4);
-      g.fillStyle(0x000000, 0.35);
-      for (let y = 2; y < 17; y += 4) g.fillRect(21, y, 2, 2);
-      g.fillRect(5, 5, 12, 2).fillRect(5, 10, 9, 2);
-    },
-
-    // ----- Bureau -----
-    chaise(g) {
-      g.fillStyle(0x222630).fillRoundedRect(8, 0, 26, 24, 5);
-      g.fillStyle(0x30343f).fillRect(4, 24, 34, 7);
-      g.fillStyle(0x777b86).fillRect(19, 31, 4, 9);
-      g.lineStyle(3, 0x777b86).lineBetween(7, 44, 35, 44);
-      g.fillStyle(0x111111).fillCircle(7, 45, 3).fillCircle(21, 45, 3).fillCircle(35, 45, 3);
-    },
-    carton(g) {
-      g.fillStyle(0xb98552).fillRect(0, 0, 44, 38);
-      g.fillStyle(0x9a6b3d).fillRect(0, 0, 44, 6);
-      g.fillStyle(0xd9c7a0).fillRect(19, 0, 6, 38);
-      g.lineStyle(2, 0x7a5430).strokeRect(1, 1, 42, 36);
-    },
-    imprimante(g) {
-      g.fillStyle(0xdcdde2).fillRoundedRect(0, 8, 48, 28, 4);
-      g.fillStyle(0xffffff).fillRect(10, 0, 28, 10);
-      g.fillStyle(0x3a3d46).fillRect(8, 20, 32, 4);
-      g.fillStyle(0x4cd964).fillCircle(41, 14, 2);
-    },
-    avion(g) {
-      g.fillStyle(0xffffff).fillTriangle(0, 11, 44, 0, 44, 22);
-      g.fillStyle(0xcfd6e4).fillTriangle(0, 11, 44, 11, 30, 22);
-    },
-    'far-bureau'(g) {
-      for (const x of [40, 280]) {
-        g.fillStyle(0x3a4466).fillRect(x, 40, 170, 150);
-        g.fillStyle(0x23345a).fillRect(x + 8, 48, 154, 134);
-        g.fillStyle(0x4b6a9a);
-        for (let i = 0; i < 6; i++) {
-          const h = 30 + ((i * 37) % 70);
-          g.fillRect(x + 10 + i * 25, 182 - h, 20, h);
-        }
-        g.fillStyle(0x3a4466).fillRect(x + 82, 48, 6, 134).fillRect(x + 8, 110, 154, 5);
-      }
-    },
-    'near-bureau'(g) {
-      for (const x of [30, 270]) {
-        g.fillStyle(0x6b4f3a).fillRect(x, 100, 150, 10).fillRect(x + 8, 110, 8, 50).fillRect(x + 134, 110, 8, 50);
-        g.fillStyle(0x15171f).fillRect(x + 40, 62, 56, 36);
-        g.fillStyle(0x6fa8ff, 0.6).fillRect(x + 44, 66, 48, 28);
-        g.fillStyle(0x15171f).fillRect(x + 64, 98, 8, 4);
-        g.fillStyle(0x8a5a3c).fillRect(x + 112, 82, 18, 18);
-        g.fillStyle(0x3f9b4f).fillCircle(x + 121, 72, 13);
-      }
-    },
-    'ground-bureau'(g) {
-      g.fillStyle(0x4a4f5e).fillRect(0, 0, 64, 120);
-      g.fillStyle(0x80869a).fillRect(0, 0, 64, 12);
-      g.fillStyle(0x000000, 0.12).fillRect(8, 30, 6, 6).fillRect(40, 60, 6, 6).fillRect(20, 90, 6, 6);
-    },
-
-    // ----- Ville -----
-    cone(g) {
-      g.fillStyle(0xff7a1a).fillTriangle(17, 0, 2, 36, 32, 36);
-      g.fillStyle(0xffffff).fillRect(11, 12, 12, 5).fillRect(7, 24, 20, 5);
-      g.fillStyle(0xd85f0a).fillRect(0, 35, 34, 5);
-    },
-    poubelle(g) {
-      g.fillStyle(0x2e7d4f).fillRoundedRect(2, 6, 32, 40, 3);
-      g.fillStyle(0x225f3b).fillRect(0, 2, 36, 7);
-      g.fillStyle(0x000000, 0.2).fillRect(9, 14, 3, 26).fillRect(17, 14, 3, 26).fillRect(25, 14, 3, 26);
-    },
-    pigeon(g) {
-      g.fillStyle(0x8a8f9c).fillEllipse(22, 15, 32, 18);
-      g.fillStyle(0x6b707c).fillTriangle(14, 10, 28, 0, 32, 12);
-      g.fillStyle(0x8a8f9c).fillCircle(6, 10, 6);
-      g.fillStyle(0xffb347).fillTriangle(0, 10, 3, 8, 3, 12);
-      g.fillStyle(0x111111).fillCircle(5, 9, 1.5);
-    },
-    'far-ville'(g) {
-      const hs = [150, 210, 120, 180, 240, 140, 190, 160];
-      hs.forEach((h, i) => {
-        const x = i * 60, w = 54;
-        g.fillStyle(0x2a2f55).fillRect(x, 260 - h, w, h);
-        g.fillStyle(0xffd27a, 0.8);
-        for (let y = 270 - h; y < 250; y += 18) {
-          for (let wx = x + 7; wx < x + w - 8; wx += 14) if ((wx + y + i) % 3) g.fillRect(wx, y, 7, 9);
-        }
-      });
-    },
-    'near-ville'(g) {
-      for (const x of [60, 300]) {
-        g.fillStyle(0x1d2140).fillRect(x, 30, 5, 130).fillRect(x, 30, 26, 5);
-        g.fillStyle(0xffe9a8).fillCircle(x + 26, 38, 5);
-      }
-      for (const x of [170, 420]) {
-        g.fillStyle(0x3b2a20).fillRect(x - 4, 100, 8, 60);
-        g.fillStyle(0x23482f).fillCircle(x, 85, 28).fillCircle(x - 18, 100, 18).fillCircle(x + 18, 100, 18);
-      }
-    },
-    'ground-ville'(g) {
-      g.fillStyle(0x34343b).fillRect(0, 0, 64, 120);
-      g.fillStyle(0xa3a3ab).fillRect(0, 0, 64, 14);
-      g.fillStyle(0x7d7d85).fillRect(31, 0, 2, 14);
-      g.fillStyle(0xffffff, 0.7).fillRect(8, 56, 30, 5);
-    },
-
-    // ----- Stade -----
-    plot(g) {
-      g.fillStyle(SECONDARY).fillEllipse(15, 26, 30, 8);
-      g.fillStyle(SECONDARY).fillTriangle(15, 4, 6, 26, 24, 26);
-      g.fillStyle(0x000000, 0.2).fillTriangle(15, 4, 15, 26, 24, 26);
-    },
-    ballon(g) {
-      g.fillStyle(0xffffff).fillCircle(16, 16, 16);
-      g.fillStyle(0x111111).fillCircle(16, 16, 5);
-      for (let a = 0; a < 5; a++) {
-        const r = (a / 5) * Math.PI * 2;
-        g.fillCircle(16 + Math.cos(r) * 12, 16 + Math.sin(r) * 12, 3.5);
-      }
-    },
-    'ballon-air'(g) { DRAW.ballon(g); },
-    haie(g) {
-      g.fillStyle(0xffffff).fillRect(2, 4, 4, 30).fillRect(40, 4, 4, 30);
-      g.fillStyle(PRIMARY).fillRect(0, 2, 46, 8);
-      g.fillStyle(SECONDARY).fillRect(10, 2, 8, 8).fillRect(28, 2, 8, 8);
-    },
-    'far-stade'(g) {
-      g.fillStyle(0x262b40).fillRect(0, 60, 480, 200);
-      g.fillStyle(0x1b1f30).fillRect(0, 50, 480, 14);
-      const crowd = [PRIMARY, SECONDARY, 0xffffff, 0x8890a8];
-      for (let y = 75; y < 250; y += 12) {
-        for (let x = 4 + (y % 24 ? 6 : 0); x < 480; x += 12) {
-          g.fillStyle(crowd[(x * 7 + y * 3) % 4], 0.85).fillCircle(x, y, 3.5);
-        }
-      }
-    },
-    'near-stade'(g) {
-      g.fillStyle(0x000000).fillRect(0, 115, 480, 45);
-      g.fillStyle(PRIMARY, 0.45).fillRect(0, 115, 480, 45);
-      g.fillStyle(SECONDARY);
-      for (let x = 10; x < 480; x += 120) g.fillRect(x, 128, 80, 8).fillRect(x, 142, 50, 6);
-      g.fillStyle(0x000000, 0.3);
-      for (let x = 0; x < 480; x += 120) g.fillRect(x, 115, 3, 45);
-    },
-    'ground-stade'(g) {
-      g.fillStyle(0x2f8f3a).fillRect(0, 0, 32, 120);
-      g.fillStyle(0x287d33).fillRect(32, 0, 32, 120);
-      g.fillStyle(0x47b052).fillRect(0, 0, 64, 10);
-      g.fillStyle(0xffffff, 0.85).fillRect(0, 10, 64, 3);
-    },
-  };
-
-  const SIZES = {
-    'p-run-0': [40, 52], 'p-run-1': [40, 52], 'p-jump': [40, 52], billet: [30, 18],
-    chaise: [42, 48], carton: [44, 38], imprimante: [48, 36], avion: [44, 22],
-    cone: [34, 40], poubelle: [36, 46], pigeon: [38, 26],
-    plot: [30, 30], ballon: [32, 32], 'ballon-air': [32, 32], haie: [46, 34],
-    'far-bureau': [480, 260], 'near-bureau': [480, 160], 'ground-bureau': [64, 120],
-    'far-ville': [480, 260], 'near-ville': [480, 160], 'ground-ville': [64, 120],
-    'far-stade': [480, 260], 'near-stade': [480, 160], 'ground-stade': [64, 120],
+  /** Charge tous les visuels (SVG de art.js ou images de remplacement) une seule fois. */
+  let texturesPromise = null;
+  window.loadGameArt = function () {
+    if (texturesPromise) return texturesPromise;
+    const entries = Object.entries(window.ART.assets);
+    texturesPromise = Promise.all(entries.map(([key, a]) => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve([key, img]);
+      img.onerror = () => { console.warn('Visuel introuvable :', key); resolve([key, null]); };
+      img.src = (C.images && C.images[key]) || a.uri;
+      if (!C.images?.[key]) { img.width = a.w; img.height = a.h; }
+    }))).then((list) => Object.fromEntries(list.filter(([, img]) => img)));
+    return texturesPromise;
   };
 
   class RunnerScene extends Phaser.Scene {
     constructor() { super('run'); }
 
-    preload() {
-      for (const [key, file] of Object.entries(C.images || {})) if (file) this.load.image(key, file);
-    }
-
     create() {
-      this.makeTextures();
+      for (const [key, img] of Object.entries(this.game.registry.get('art'))) {
+        if (!this.textures.exists(key)) this.textures.addImage(key, img);
+      }
       const { width: W, height: H } = C;
+      this.char = C.character in window.ART.characters ? C.character : 'nicolas';
 
-      // Décors : un calque par décor, fondu enchaîné au changement
+      // ----- Décors (fondu enchaîné entre les trois lieux) -----
       this.layers = {};
       for (const { key } of C.stages) {
         const sky = this.add.graphics();
         const [top, bottom] = SKIES[key];
         sky.fillGradientStyle(top, top, bottom, bottom, 1).fillRect(0, 0, W, H);
+        if (key === 'bureau') {
+          for (let x = 250; x < W - 120; x += 200) sky.fillStyle(0xfff6e0, 0.9).fillRect(x, 40, 90, 6).fillStyle(0xfff6e0, 0.05).fillTriangle(x - 40, 190, x + 45, 46, x + 130, 190);
+        }
         if (key === 'stade') {
-          for (const x of [120, W - 120]) {
-            sky.fillStyle(0xfff6d5, 0.08).fillCircle(x, 70, 90);
-            sky.fillStyle(0x2a2f45).fillRect(x - 3, 70, 6, 170);
-            sky.fillStyle(0xfff6d5).fillRect(x - 22, 58, 44, 16);
+          for (const x of [330, W - 330]) {
+            sky.fillStyle(0xfff6d5, 0.06).fillCircle(x, 70, 110);
+            sky.fillStyle(0x2a2f45).fillRect(x - 3, 70, 6, 130);
+            sky.fillStyle(0xfff6d5).fillRect(x - 26, 56, 52, 18);
           }
         }
         const far = this.add.tileSprite(0, C.groundY - 260, W, 260, `far-${key}`).setOrigin(0, 0);
         const near = this.add.tileSprite(0, C.groundY - 160, W, 160, `near-${key}`).setOrigin(0, 0);
         this.layers[key] = [sky, far, near];
       }
+      // Fond sombre visible dans les trous
+      this.add.rectangle(0, C.groundY + 12, W, H, 0x0c0a24).setOrigin(0, 0);
       this.stageIndex = 0;
       this.showStageLayers(0, false);
 
+      // ----- Groupes -----
       const opts = { allowGravity: false, immovable: true };
       this.platforms = this.physics.add.group(opts);
       this.obstacles = this.physics.add.group(opts);
-      this.tickets = this.physics.add.group(opts);
-      this.movers = [this.platforms, this.obstacles, this.tickets];
+      this.pickups = this.physics.add.group(opts);
+      this.movers = [this.platforms, this.obstacles, this.pickups];
 
-      this.player = this.physics.add.sprite(C.playerX, C.groundY - 60, 'p-run-0');
-      this.player.body.setSize(22, 48).setOffset(9, 4);
+      // ----- Joueur -----
+      this.player = this.physics.add.sprite(C.playerX, C.groundY - 80, `${this.char}-run-0`);
+      this.player.body.setSize(20, 58).setOffset(10, 8);
       this.player.body.setGravityY(C.gravity);
       this.player.setDepth(10);
 
       this.physics.add.collider(this.player, this.platforms);
       this.physics.add.overlap(this.player, this.obstacles, (_, o) => this.hit(o));
-      this.physics.add.overlap(this.player, this.tickets, (_, t) => this.collect(t));
+      this.physics.add.overlap(this.player, this.pickups, (_, p) => this.collect(p));
 
+      // ----- État -----
       this.speed = C.speedStart;
       this.distance = 0;
-      this.ticketCount = 0;
+      this.elapsed = 0;
+      this.counts = { papillon: 0, licorne: 0 };
+      this.letters = new Set();
+      this.davComplete = false;
       this.lives = C.lives;
       this.invincibleUntil = 0;
       this.jumpsLeft = 2;
@@ -291,25 +134,19 @@ window.GAME_CONFIG = {
       this.runFrameAt = 0;
       this.over = false;
       this.startedAt = this.time.now;
+      this.nextUnicornAt = Phaser.Math.Between(...C.unicornEvery) * 0.6;
+      // Position (en distance) de la lettre de chaque décor pour cette partie
+      this.letterAt = Object.fromEntries(C.stages.map((s) => [s.letter, Phaser.Math.Between(...s.letterZone)]));
+      this.letterSpawned = new Set();
 
       this.edge = 0;
-      this.addPlatform(0, C.groundY, W + 400, true);
+      this.addPlatform(0, C.groundY, W + 400, true, 'bureau');
       this.edge = W + 400;
 
-      // HUD
-      const font = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-      const style = { fontFamily: font, fontSize: '28px', fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 4 };
-      this.scoreText = this.add.text(20, 16, '0', style).setDepth(20);
-      this.add.image(32, 70, 'billet').setDepth(20);
-      this.ticketText = this.add.text(54, 56, '0', { ...style, fontSize: '22px' }).setDepth(20);
-      this.livesText = this.add.text(W - 20, 16, '', { ...style, color: '#ff4d6d' }).setOrigin(1, 0).setDepth(20);
-      this.banner = this.add.text(W / 2, 150, '', {
-        fontFamily: font, fontSize: '44px', fontStyle: 'bold', color: T.colors.secondary,
-        stroke: '#000000', strokeThickness: 8, align: 'center',
-      }).setOrigin(0.5).setDepth(20).setAlpha(0);
-      this.updateHud();
+      this.createHud();
       this.showBanner(T.stageBanners.bureau);
 
+      // ----- Commandes -----
       const kb = this.input.keyboard;
       ['SPACE', 'UP', 'W', 'Z'].forEach((k) => {
         const key = kb.addKey(k);
@@ -322,21 +159,48 @@ window.GAME_CONFIG = {
       this.input.on('pointerup', () => this.releaseJump());
     }
 
-    makeTextures() {
-      const g = this.make.graphics({ add: false });
-      const make = (key, draw) => {
-        if (this.textures.exists(key)) return; // une image fournie a priorité
-        const [w, h] = SIZES[key];
-        g.clear(); draw(g); g.generateTexture(key, w, h);
-      };
-      make('p-run-0', (g) => DRAW.player(g, 'a'));
-      make('p-run-1', (g) => DRAW.player(g, 'b'));
-      make('p-jump', (g) => DRAW.player(g, 'jump'));
-      for (const key of Object.keys(SIZES)) if (DRAW[key]) make(key, DRAW[key]);
-      g.destroy();
+    // ================= HUD =================
+    createHud() {
+      const W = C.width;
+      const style = { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: '#ffffff', stroke: '#131033', strokeThickness: 5 };
+      this.scoreText = this.add.text(20, 14, '0', style).setDepth(30);
+      this.add.image(34, 70, 'papillon').setDepth(30);
+      this.papText = this.add.text(54, 56, '0', { ...style, fontSize: '22px' }).setDepth(30);
+      this.add.image(122, 70, 'licorne').setScale(0.55).setDepth(30);
+      this.uniText = this.add.text(144, 56, '0', { ...style, fontSize: '22px' }).setDepth(30);
+      this.livesText = this.add.text(W - 20, 14, '', { ...style, color: '#ff4d8d' }).setOrigin(1, 0).setDepth(30);
+      this.letterSlots = {};
+      C.stages.forEach(({ letter }, i) => {
+        this.letterSlots[letter] = this.add.image(W - 150 + i * 42, 82, `lettre-${letter}`)
+          .setScale(0.62).setDepth(30).setAlpha(0.25).setTint(0x777788);
+      });
+      this.banner = this.add.text(W / 2, 160, '', {
+        fontFamily: FONT, fontSize: '46px', fontStyle: '800', color: '#ffffff',
+        stroke: T.colors.primary, strokeThickness: 10, align: 'center',
+      }).setOrigin(0.5).setDepth(40).setAlpha(0);
+      this.updateHud();
     }
 
-    // ----- Décors -----
+    updateHud() {
+      this.scoreText.setText(`${this.score.toLocaleString('fr-FR')} pts`);
+      this.papText.setText(String(this.counts.papillon));
+      this.uniText.setText(String(this.counts.licorne));
+      this.livesText.setText('♥'.repeat(Math.max(0, this.lives)));
+    }
+
+    showBanner(text) {
+      if (!text) return;
+      this.banner.setText(text).setAlpha(0).setScale(0.8);
+      this.tweens.add({ targets: this.banner, alpha: 1, scale: 1, duration: 300, yoyo: true, hold: 1500 });
+    }
+
+    popText(x, y, text, color = '#ffffff', size = 26) {
+      const t = this.add.text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: '800', color, stroke: '#131033', strokeThickness: 5 })
+        .setOrigin(0.5).setDepth(35);
+      this.tweens.add({ targets: t, y: y - 60, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
+    }
+
+    // ================= Décors =================
     showStageLayers(index, animate) {
       C.stages.forEach(({ key }, i) => {
         const alpha = i === index ? 1 : 0;
@@ -347,17 +211,17 @@ window.GAME_CONFIG = {
       });
     }
 
-    showBanner(text) {
-      if (!text) return;
-      this.banner.setText(text).setAlpha(0).setScale(0.8);
-      this.tweens.add({ targets: this.banner, alpha: 1, scale: 1, duration: 300, yoyo: true, hold: 1600 });
-    }
-
     get stage() { return C.stages[this.stageIndex]; }
 
-    // ----- Parcours -----
-    addPlatform(x, y, width, isGround) {
-      const p = this.add.tileSprite(x, y, width, isGround ? C.height - y : 26, `ground-${this.stage.key}`).setOrigin(0, 0);
+    stageAt(worldX) {
+      let s = C.stages[0];
+      for (const st of C.stages) if (worldX >= st.from) s = st;
+      return s;
+    }
+
+    // ================= Parcours =================
+    addPlatform(x, y, width, isGround, stageKey) {
+      const p = this.add.tileSprite(x, y, width, isGround ? C.height - y : 26, `ground-${stageKey}`).setOrigin(0, 0);
       this.platforms.add(p);
       p.body.setAllowGravity(false).setImmovable(true);
       p.body.checkCollision.down = false;
@@ -373,53 +237,105 @@ window.GAME_CONFIG = {
     }
 
     addGroundObstacle(key, x) {
-      const h = SIZES[key][1];
+      const h = this.textures.get(key).getSourceImage().height;
       const o = this.addObject(this.obstacles, key, x, C.groundY - h / 2);
-      o.body.setSize(o.width * 0.8, h * 0.85);
+      o.body.setSize(o.width * 0.78, h * 0.85);
       if (key === 'ballon') o.setData('roll', 90);
       return o;
+    }
+
+    addFlyer(key, x) {
+      const f = this.addObject(this.obstacles, key, x, C.groundY - 100);
+      f.body.setSize(f.width * 0.75, f.height * 0.75);
+      f.setData('wave', Math.random() * Math.PI * 2);
+      if (key === 'ballon-air') f.setData('bounce', true);
+      if (key === 'nerf') {
+        // Balles de Nerf : rapides, en ligne droite, basses (à sauter) ou hautes (piège si on saute)
+        f.setData('wave', undefined).setData('extra', 220);
+        f.y = C.groundY - (Math.random() < 0.6 ? 26 : 96);
+      }
+      if (key === 'biere' || key === 'welsh') f.setData('spin', Math.random() < 0.5 ? 1 : -1);
+      return f;
+    }
+
+    addPapillon(x, y) {
+      const p = this.addObject(this.pickups, 'papillon', x, y);
+      p.setData('kind', 'papillon').setData('phase', Math.random() * 6);
+      return p;
+    }
+
+    papillonRow(x, n, y = C.groundY - 32) {
+      for (let i = 0; i < n; i++) this.addPapillon(x + i * 44, y);
+    }
+
+    papillonArc(x, n, height = 95) {
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1);
+        this.addPapillon(x + i * 42, C.groundY - 55 - Math.sin(t * Math.PI) * height);
+      }
     }
 
     spawnChunk() {
       const level = Math.min(1, (this.speed - C.speedStart) / (C.speedMax - C.speedStart));
       const R = Phaser.Math.Between;
-      const { ground, flyer } = this.stage;
+      const worldX = this.distance + (this.edge - C.playerX);
+      const stage = this.stageAt(worldX);
+
+      // Lettre du décor : un trou large, la lettre tout en haut, qui monte et descend
+      const L = stage.letter;
+      if (!this.letterSpawned.has(L) && worldX >= this.letterAt[L]) {
+        this.letterSpawned.add(L);
+        const gapStart = this.edge + 120;
+        this.addPlatform(this.edge, C.groundY, 120, true, stage.key);
+        const gap = 210;
+        const lt = this.addObject(this.pickups, `lettre-${L}`, gapStart + gap / 2, C.groundY - C.letterHeight);
+        lt.setData('kind', 'lettre').setData('letter', L).setData('phase', Math.random() * 6);
+        lt.body.setSize(40, 44);
+        this.addFlyer(stage.flyers[0], gapStart - 60);
+        this.edge = gapStart + gap;
+        const w = R(500, 700);
+        this.addPlatform(this.edge, C.groundY, w, true, stage.key);
+        this.papillonRow(this.edge + 120, 4);
+        this.edge += w;
+        return;
+      }
+
       const gap = Math.random() < 0.25 + level * 0.35 ? R(90, 130 + level * 90) : 0;
+      if (gap > 0 && Math.random() < 0.6) this.papillonArc(this.edge + gap / 2 - 63, 4, 70);
       const x = this.edge + gap;
       const width = R(500, 900);
-      this.addPlatform(x, C.groundY, width, true);
+      this.addPlatform(x, C.groundY, width, true, stage.key);
       this.edge = x + width;
+
+      // Licorne rare
+      if (this.elapsed >= this.nextUnicornAt) {
+        this.nextUnicornAt = this.elapsed + R(...C.unicornEvery);
+        const u = this.addObject(this.pickups, 'licorne', x + width / 2, C.groundY - 170);
+        u.setData('kind', 'licorne').setData('phase', Math.random() * 6);
+        u.body.setSize(44, 36);
+      }
 
       let cursor = x + 160;
       while (cursor < x + width - 160) {
         const r = Math.random();
-        if (r < 0.35 + level * 0.2) {
-          this.addGroundObstacle(Phaser.Utils.Array.GetRandom(ground), cursor);
-          if (Math.random() < level * 0.5) this.addGroundObstacle(ground[0], cursor + 46);
-          this.ticketArc(cursor - 40, 5);
+        if (r < 0.33 + level * 0.2) {
+          this.addGroundObstacle(Phaser.Utils.Array.GetRandom(stage.ground), cursor);
+          if (Math.random() < level * 0.4) this.addGroundObstacle(stage.ground[0], cursor + 48);
+          this.papillonArc(cursor - 84, 5);
         } else if (r < 0.5 + level * 0.15) {
-          const f = this.addObject(this.obstacles, flyer, cursor, C.groundY - 75);
-          f.body.setSize(f.width * 0.8, f.height * 0.8);
-          f.setData('wave', Math.random() * Math.PI * 2);
-          f.setData('bounce', flyer === 'ballon-air');
-        } else if (r < 0.7) {
-          for (let i = 0; i < 4; i++) this.addObject(this.tickets, 'billet', cursor + i * 40, C.groundY - 30);
-        } else if (r < 0.8) {
-          this.addPlatform(cursor, C.groundY - 140, 200, false);
-          for (let i = 0; i < 4; i++) this.addObject(this.tickets, 'billet', cursor + 30 + i * 45, C.groundY - 172);
+          this.addFlyer(Phaser.Utils.Array.GetRandom(stage.flyers), cursor);
+          this.papillonRow(cursor - 120, 2);
+        } else if (r < 0.78) {
+          this.papillonRow(cursor, 4);
+        } else {
+          this.addPlatform(cursor, C.groundY - 140, 200, false, stage.key);
+          this.papillonRow(cursor + 24, 4, C.groundY - 172);
         }
         cursor += R(260, 420) - level * 60;
       }
     }
 
-    ticketArc(x, n) {
-      for (let i = 0; i < n; i++) {
-        const t = i / (n - 1);
-        this.addObject(this.tickets, 'billet', x + i * 30, C.groundY - 60 - Math.sin(t * Math.PI) * 90);
-      }
-    }
-
-    // ----- Commandes -----
+    // ================= Commandes =================
     pressJump() {
       if (this.over || this.physics.world.isPaused) return;
       this.jumpBufferedAt = this.time.now;
@@ -454,11 +370,51 @@ window.GAME_CONFIG = {
       this.game.events.emit('pause', paused);
     }
 
-    // ----- Événements -----
-    collect(ticket) {
-      ticket.destroy();
-      this.ticketCount += 1;
-      this.tweens.add({ targets: this.ticketText, scale: 1.3, duration: 80, yoyo: true });
+    // ================= Ramassage =================
+    collect(p) {
+      const kind = p.getData('kind');
+      const letter = p.getData('letter');
+      const { x, y } = p;
+      p.destroy();
+      if (kind === 'papillon') {
+        this.counts.papillon += 1;
+        this.tweens.add({ targets: this.papText, scale: 1.3, duration: 70, yoyo: true });
+      } else if (kind === 'licorne') {
+        this.counts.licorne += 1;
+        this.popText(x, y, `+${C.points.licorne}`, T.colors.pink, 32);
+        this.cameras.main.flash(150, 255, 180, 220);
+      } else if (kind === 'lettre') {
+        const L = letter;
+        this.letters.add(L);
+        this.popText(x, y, `${L} ! +${C.points.lettre}`, '#ffd166', 36);
+        this.cameras.main.flash(200, 255, 230, 150);
+        const slot = this.letterSlots[L];
+        slot.clearTint().setAlpha(1);
+        this.tweens.add({ targets: slot, scale: 1.1, duration: 160, yoyo: true });
+        if (this.letters.size === C.stages.length) this.celebrateDav();
+      }
+      this.updateHud();
+    }
+
+    /** Les trois lettres se rejoignent au centre pour former « DAV ». */
+    celebrateDav() {
+      this.davComplete = true;
+      const cx = C.width / 2, cy = 200;
+      const papi = this.add.image(cx, cy - 20, 'papillon').setDepth(44).setScale(0).setAlpha(0.9);
+      this.tweens.add({ targets: papi, scale: 4.5, alpha: 0.35, duration: 700, ease: 'Back.easeOut' });
+      const big = C.stages.map(({ letter }, i) => {
+        const slot = this.letterSlots[letter];
+        const img = this.add.image(slot.x, slot.y, `lettre-${letter}`).setDepth(45).setScale(0.6);
+        this.tweens.add({ targets: img, x: cx + (i - 1) * 70, y: cy, scale: 1.6, angle: 360, duration: 800, delay: i * 120, ease: 'Cubic.easeOut' });
+        return img;
+      });
+      const label = this.add.text(cx, cy + 70, `DAV COMPLET !  +${C.points.davComplet}`, {
+        fontFamily: FONT, fontSize: '34px', fontStyle: '800', color: '#ffffff', stroke: T.colors.primary, strokeThickness: 8,
+      }).setOrigin(0.5).setDepth(45).setAlpha(0);
+      this.tweens.add({ targets: label, alpha: 1, duration: 300, delay: 900 });
+      this.time.delayedCall(2600, () => {
+        this.tweens.add({ targets: [...big, label, papi], alpha: 0, duration: 400, onComplete: () => [...big, label, papi].forEach((o) => o.destroy()) });
+      });
     }
 
     hit(obstacle) {
@@ -469,18 +425,13 @@ window.GAME_CONFIG = {
       this.updateHud();
       if (this.lives <= 0) return this.gameOver();
       this.invincibleUntil = this.time.now + 1500;
-      this.tweens.add({ targets: this.player, alpha: 0.3, duration: 120, yoyo: true, repeat: 5,
-        onComplete: () => this.player.setAlpha(1) });
+      this.tweens.add({ targets: this.player, alpha: 0.3, duration: 120, yoyo: true, repeat: 5, onComplete: () => this.player.setAlpha(1) });
     }
 
     get score() {
-      return Math.floor(this.distance * C.pointsPerPixel) + this.ticketCount * C.ticketPoints;
-    }
-
-    updateHud() {
-      this.scoreText.setText(`${this.score.toLocaleString('fr-FR')} pts`);
-      this.ticketText.setText(String(this.ticketCount));
-      this.livesText.setText('♥'.repeat(Math.max(0, this.lives)));
+      const P = C.points;
+      return Math.floor(this.distance * P.parPixel) + this.counts.papillon * P.papillon + this.counts.licorne * P.licorne
+        + this.letters.size * P.lettre + (this.davComplete ? P.davComplet : 0);
     }
 
     gameOver() {
@@ -490,15 +441,20 @@ window.GAME_CONFIG = {
       this.game.events.emit('gameover', {
         score: this.score,
         distance: Math.floor(this.distance),
-        tickets: this.ticketCount,
+        papillons: this.counts.papillon,
+        licornes: this.counts.licorne,
+        letters: [...this.letters].join(''),
+        davComplete: this.davComplete,
         stage: this.stage.key,
         durationMs: Math.round(this.time.now - this.startedAt),
       });
     }
 
+    // ================= Boucle =================
     update(time, deltaMs) {
       if (this.over || this.physics.world.isPaused) return;
       const dt = Math.min(deltaMs, 50) / 1000;
+      this.elapsed += dt;
 
       this.speed = Math.min(C.speedMax, this.speed + C.speedGain * dt);
       this.distance += this.speed * dt;
@@ -520,19 +476,31 @@ window.GAME_CONFIG = {
 
       for (const group of this.movers) {
         for (const o of group.getChildren().slice()) {
-          o.body.setVelocityX(-(this.speed + (o.getData('roll') || 0)));
-          if (o.getData('roll')) o.angle -= (this.speed + o.getData('roll')) * dt * 3.6;
+          const extra = (o.getData('roll') || 0) + (o.getData('extra') || 0);
+          o.body.setVelocityX(-(this.speed + extra));
+          if (o.getData('roll')) o.angle -= (this.speed + extra) * dt * 3.6;
           if (o.x + o.displayWidth < -200) o.destroy();
         }
       }
       for (const f of this.obstacles.getChildren()) {
         const wave = f.getData('wave');
+        if (f.getData('spin')) f.angle += f.getData('spin') * 200 * dt;
         if (wave === undefined) continue;
         if (f.getData('bounce')) {
-          f.y = C.groundY - 18 - Math.abs(Math.sin(time / 380 + wave)) * 120;
+          f.y = C.groundY - 18 - Math.abs(Math.sin(time / 380 + wave)) * 130;
           f.angle -= this.speed * dt * 2;
         } else {
-          f.body.setVelocityY(Math.cos(time / 250 + wave) * 90);
+          f.y = C.groundY - 100 + Math.sin(time / 300 + wave) * 34;
+        }
+      }
+      for (const p of this.pickups.getChildren()) {
+        const ph = p.getData('phase');
+        const kind = p.getData('kind');
+        if (kind === 'papillon') p.scaleX = 0.35 + 0.65 * Math.abs(Math.cos(time / 110 + ph));
+        else if (kind === 'licorne') p.y = C.groundY - 170 + Math.sin(time / 260 + ph) * 55;
+        else if (kind === 'lettre') {
+          p.y = C.groundY - C.letterHeight + Math.sin(time / 230 + ph) * C.letterSwing;
+          p.setScale(1 + Math.sin(time / 90) * 0.06);
         }
       }
 
@@ -545,16 +513,15 @@ window.GAME_CONFIG = {
         this.lastGroundedAt = time;
         this.jumpsLeft = 2;
         if (time - this.jumpBufferedAt < 120) this.tryJump();
-        // Cadence de course liée à la vitesse (≈110 ms au départ, ≈50 ms à fond)
         if (time - this.runFrameAt > 36000 / this.speed) {
           this.runFrameAt = time;
-          this.player.setTexture(this.player.texture.key === 'p-run-0' ? 'p-run-1' : 'p-run-0');
+          this.player.setTexture(this.player.texture.key.endsWith('run-0') ? `${this.char}-run-1` : `${this.char}-run-0`);
         }
       } else {
-        this.player.setTexture('p-jump');
+        this.player.setTexture(`${this.char}-jump`);
       }
 
-      if (this.player.y > C.groundY + 60) {
+      if (this.player.y > C.groundY + 70) {
         this.lives = 0;
         this.updateHud();
         return this.gameOver();
@@ -563,8 +530,10 @@ window.GAME_CONFIG = {
     }
   }
 
-  window.createGame = function (parent) {
-    return new Phaser.Game({
+  window.createGame = async function (parent) {
+    const art = await window.loadGameArt();
+    if (document.fonts) await Promise.race([document.fonts.load(`800 20px Figtree`), new Promise((r) => setTimeout(r, 1500))]);
+    const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent,
       width: C.width,
@@ -572,7 +541,9 @@ window.GAME_CONFIG = {
       backgroundColor: T.colors.dark,
       physics: { default: 'arcade', arcade: { debug: false } },
       scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+      callbacks: { preBoot: (g) => g.registry.set('art', art) },
       scene: RunnerScene,
     });
+    return game;
   };
 })();

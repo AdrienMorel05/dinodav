@@ -11,8 +11,12 @@ const CONFIG = {
   adminKey: process.env.ADMIN_KEY || 'change-moi',
   // Date de fin du concours (ISO). Après cette date, les parties sont refusées.
   endsAt: process.env.ENDS_AT || '2099-12-31T23:59:59',
-  // Anti-triche : points maximum possibles par seconde de jeu réelle.
-  maxPointsPerSecond: 160,
+  // Barème (identique à GAME_CONFIG.points dans public/game.js)
+  points: { papillon: 100, licorne: 500, lettre: 1000, davComplet: 3, parPixel: 0.1 },
+  // Anti-triche : limites physiques du jeu
+  speedMax: 760,            // px/s (GAME_CONFIG.speedMax)
+  papillonSpacing: 40,      // écart minimal entre deux papillons (px)
+  unicornMinGap: 20,        // secondes minimum entre deux licornes
   // Une partie non terminée expire au bout de ce délai.
   gameTtlMs: 30 * 60 * 1000,
   pageSize: 20,
@@ -64,6 +68,24 @@ function readJson(req) {
 const normEmail = (e) => String(e || '').trim().toLowerCase();
 const cleanPseudo = (p) => String(p || '').replace(/[<>]/g, '').trim().slice(0, 20);
 
+/** Recalcule le score à partir des objets ramassés et vérifie qu'ils sont plausibles. */
+function computeScore(body, elapsedSec) {
+  const int = (v) => Math.floor(Number(v));
+  const distance = int(body.distance), papillons = int(body.papillons), licornes = int(body.licornes);
+  const letters = String(body.letters || '').toUpperCase();
+  if (![distance, papillons, licornes].every((n) => Number.isFinite(n) && n >= 0)) return { error: 'Partie invalide.' };
+  if (!/^(?!.*(.).*\1)[DAV]{0,3}$/.test(letters)) return { error: 'Partie invalide.' };
+  const refused = { error: 'Score refusé.' };
+  if (distance > elapsedSec * CONFIG.speedMax * 1.05 + 500) return refused;
+  if (papillons > distance / CONFIG.papillonSpacing + 10) return refused;
+  if (licornes > elapsedSec / CONFIG.unicornMinGap + 1) return refused;
+  const P = CONFIG.points;
+  const davComplet = letters.length === 3;
+  const score = Math.floor(distance * P.parPixel) + papillons * P.papillon + licornes * P.licorne
+    + letters.length * P.lettre + (davComplet ? P.davComplet : 0);
+  return { score, detail: { distance, papillons, licornes, letters, davComplet } };
+}
+
 function leaderboard() {
   return Object.values(db.players)
     .sort((a, b) => b.best - a.best || a.bestAt - b.bestAt)
@@ -91,18 +113,16 @@ async function api(req, res, url) {
     return send(res, 201, { id });
   }
 
-  // POST /api/games/:id/finish  { score }
+  // POST /api/games/:id/finish  { distance, papillons, licornes, letters }
   if (req.method === 'POST' && parts[1] === 'games' && parts[3] === 'finish') {
     const game = db.games[parts[2]];
     if (!game) return send(res, 404, { message: 'Partie inconnue.' });
     if (game.finishedAt) return send(res, 409, { message: 'Partie déjà terminée.' });
     const body = await readJson(req);
-    const score = Math.floor(Number(body.score));
-    const elapsed = (Date.now() - game.startedAt) / 1000;
-    if (!Number.isFinite(score) || score < 0) return send(res, 422, { message: 'Score invalide.' });
-    if (score > elapsed * CONFIG.maxPointsPerSecond + 50) {
-      return send(res, 422, { message: 'Score refusé.' });
-    }
+    const result = computeScore(body, (Date.now() - game.startedAt) / 1000);
+    if (result.error) return send(res, 422, { message: result.error });
+    const { score } = result;
+    game.detail = result.detail;
     game.finishedAt = Date.now();
     game.score = score;
     saveDb();
