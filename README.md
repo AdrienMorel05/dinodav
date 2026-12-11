@@ -31,9 +31,9 @@ pas de formulaire, pas d'e-mail, le score est enregistré automatiquement à la 
 et seul le meilleur score de chaque compte compte. **Pas de liste blanche** : tout compte Discord peut jouer.
 Pour limiter aux membres du serveur Discord de l'entreprise, renseigner `DISCORD_GUILD_ID` (optionnel).
 
-Le classement public n'affiche que le nom Discord et l'avatar. La page `/admin.html` est réservée aux comptes listés dans `ADMIN_DISCORD_IDS` : elle affiche le gagnant
-actuel (1er du classement, ex aequo départagés par l'ancienneté du record) et l'identifiant Discord (@pseudo)
-de chaque joueur pour le contacter.
+Le classement n'affiche que le nom et la photo Discord de chaque joueur, avec son meilleur score. La page `/admin.html`,
+réservée aux comptes listés dans `ADMIN_DISCORD_IDS`, affiche le gagnant actuel (1er du classement, ex aequo départagés
+par l'ancienneté du record) et le classement complet.
 
 ### Créer l'application Discord
 1. https://discord.com/developers/applications → *New Application* (ex. « Dav Rush »).
@@ -74,7 +74,7 @@ DEV_LOGIN=true node server.js
 - `public/theme-apply.js` : applique le thème aux pages.
 - `public/app.js` : écrans (accueil, partie, fin, classement), connexion et appels à l'API.
 - `public/index.html`, `style.css` : mise en page et charte (couleurs dans `:root`).
-- `public/admin.html` : gagnant actuel et classement complet avec identifiants Discord.
+- `public/admin.html` : gagnant actuel et classement complet.
 - `public/login.html` : page de connexion (erreur Discord, après déconnexion, ou en local).
 - `Dockerfile`, `deployment/` (chart Helm), `.github/workflows/` : déploiement Kubernetes.
 
@@ -88,7 +88,7 @@ DEV_LOGIN=true node server.js
 | POST | `/api/games` | démarre une partie (connecté), renvoie `{id}` |
 | POST | `/api/games/:id/finish` | `{distance, papillons, licornes, letters}` : calcule et enregistre le score |
 | GET | `/api/leaderboard?page=1` | classement public (meilleur score par compte) |
-| GET | `/api/admin/participants` | admin : classement complet avec identifiants Discord |
+| GET | `/api/admin/participants` | admin : classement complet |
 | GET | `/healthz` | sonde Kubernetes |
 
 ## Anti-triche

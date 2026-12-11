@@ -19,7 +19,7 @@
   </style>
 </head>
 <body>
-  <!-- Réservée aux comptes Discord listés dans ADMIN_DISCORD_IDS : voir le gagnant et l'identifiant Discord des joueurs pour les contacter. -->
+  <!-- Réservée aux comptes Discord listés dans ADMIN_DISCORD_IDS : gagnant actuel et classement complet. -->
   <section class="screen active" style="max-width:820px">
     <h1>Administration</h1>
     <p class="error" id="err" hidden></p>
@@ -55,10 +55,10 @@
       $('#count').textContent = `${list.length} participant(s)`;
       if (list[0]) {
         $('#winner').textContent = list[0].name;
-        $('#winner-detail').textContent = `@${list[0].username} · ${list[0].score.toLocaleString('fr-FR')} pts · ${list[0].games} partie(s)`;
+        $('#winner-detail').textContent = `${list[0].score.toLocaleString('fr-FR')} pts`;
       }
-      $('#list').innerHTML = `<table><tr><th>#</th><th>Joueur</th><th>Identifiant Discord</th><th>Meilleur score</th><th>Parties</th></tr>${
-        list.map((p) => `<tr class="${p.rank === 1 ? 'winner' : ''}"><td>${p.rank}</td><td>${avatar(p.avatar)}${esc(p.name)}</td><td class="muted">@${esc(p.username)}</td><td>${p.score.toLocaleString('fr-FR')}</td><td>${p.games}</td></tr>`).join('')}</table>`;
+      $('#list').innerHTML = `<table><tr><th>#</th><th>Joueur</th><th>Meilleur score</th></tr>${
+        list.map((p) => `<tr class="${p.rank === 1 ? 'winner' : ''}"><td>${p.rank}</td><td>${avatar(p.avatar)}${esc(p.name)}</td><td>${p.score.toLocaleString('fr-FR')}</td></tr>`).join('')}</table>`;
     })();
   </script>
 </body>

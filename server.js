@@ -250,7 +250,8 @@ function leaderboard() {
   return Object.values(db.players)
     .filter((p) => p.games > 0)
     .sort((a, b) => b.best - a.best || a.bestAt - b.bestAt)
-    .map((p, i) => ({ rank: i + 1, id: p.discordId, username: p.username, name: p.name, avatar: p.avatar, score: p.best, games: p.games }));
+    // Classement : nom et photo Discord + score, rien d'autre
+    .map((p, i) => ({ rank: i + 1, id: p.discordId, name: p.name, avatar: p.avatar, score: p.best }));
 }
 
 function purgeOldGames() {
@@ -284,8 +285,7 @@ async function api(req, res, url) {
       pages: Math.max(1, Math.ceil(all.length / CONFIG.pageSize)),
       total: all.length,
       closed: isClosed(),
-      // Public : ni ID ni identifiant Discord, seulement le nom affiché et l'avatar
-      entries: all.slice(start, start + CONFIG.pageSize).map(({ id, username, ...e }) => e),
+      entries: all.slice(start, start + CONFIG.pageSize).map(({ id, ...e }) => e),
     });
   }
 
@@ -322,12 +322,12 @@ async function api(req, res, url) {
     return send(res, 200, { score, best: p.best, newBest, rank });
   }
 
-  // ----- Administration (classement complet avec identifiants Discord) : réservée aux IDs de ADMIN_DISCORD_IDS -----
+  // ----- Administration (gagnant et classement complet) : réservée aux IDs de ADMIN_DISCORD_IDS -----
   if (parts[1] === 'admin') {
     if (!user.admin) return send(res, 403, { message: 'Réservé aux administrateurs.' });
 
     if (req.method === 'GET' && parts[2] === 'participants') {
-      return send(res, 200, { participants: leaderboard() });
+      return send(res, 200, { participants: leaderboard().map(({ id, ...e }) => e) });
     }
 
   }
