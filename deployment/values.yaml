@@ -1,4 +1,4 @@
-# Production
+# Production (seul environnement), sur le même cluster que davinterne-uat
 app:
   name: dav-rush
   url: dav-rush.davidson-si-nord.fr
@@ -13,7 +13,7 @@ app:
   ends_at: "2099-12-31T23:59:59+01:00"
   image:
     name: dav-rush
-    # Doit correspondre au secret GitHub SCALEWAY_CONTAINER_REGISTRY_ENDPOINT du repo Dav-Rush
+    # Doit correspondre à IMAGE dans .github/workflows/main.yml et deploy-prod.yml
     repo: rg.fr-par.scw.cloud/dav-rush
     port: 3000
 

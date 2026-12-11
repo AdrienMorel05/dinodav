@@ -1,0 +1,105 @@
+name: Deploy prod (main)
+
+# Bouton « Run workflow » dans l'onglet Actions : déploie la branche main en prod.
+# 1. vérifie et construit l'image depuis main, la pousse en dav-rush:latest
+# 2. applique le chart Helm (deployment/values.yaml) sur le cluster
+# 3. redémarre le pod pour récupérer la nouvelle image et attend qu'il soit prêt
+#
+# Dav Rush n'a qu'un environnement (prod), hébergé sur le cluster UAT Scaleway (celui de
+# davinterne-uat, davmom-uat, udemy-bot-uat). Secrets d'organisation utilisés, rien à créer
+# dans le repo : SCALEWAY_REGISTRY_PASSWORD et SCALEWAY_KUBERNETES_KUBECONFIG (kubeconfig
+# de ce cluster, comme pour udemyBot et mcp-discord).
+# Le namespace dav-rush et son secret access doivent déjà exister (voir deployment/README.md).
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+env:
+  REGISTRY: rg.fr-par.scw.cloud
+  # Doit correspondre à app.image.repo/app.image.name dans deployment/values.yaml
+  IMAGE: rg.fr-par.scw.cloud/dav-rush/dav-rush:latest
+  NAMESPACE: dav-rush
+  RELEASE: dav-rush-release
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Syntax check
+        run: node --check server.js && for f in public/*.js; do node --check "$f"; done
+
+  build-and-push:
+    name: build and push
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Login to Scaleway Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: nologin
+          password: ${{ secrets.SCALEWAY_REGISTRY_PASSWORD }}
+
+      - name: Build the Docker image
+        run: docker build . -t "$IMAGE"
+
+      - name: Push the Docker image
+        run: docker push "$IMAGE"
+
+  deploy:
+    name: deploy
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://dav-rush.davidson-si-nord.fr
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup kubectl and kubeconfig
+        uses: tale/kubectl-action@v1
+        with:
+          base64-kube-config: ${{ secrets.SCALEWAY_KUBERNETES_KUBECONFIG }}
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v5
+
+      # Garde-fou : échoue si le kubeconfig ne pointe pas sur le cluster où dav-rush a été préparé
+      - name: Check target cluster
+        run: kubectl get namespace "$NAMESPACE" && kubectl -n "$NAMESPACE" get secret access
+
+      - name: Helm upgrade
+        working-directory: deployment
+        run: helm upgrade --install "$RELEASE" . -n "$NAMESPACE"
+
+      - name: Restart deployment
+        run: kubectl -n "$NAMESPACE" rollout restart deployment dav-rush
+
+      - name: Wait for rollout
+        run: kubectl -n "$NAMESPACE" rollout status deployment dav-rush --timeout=180s

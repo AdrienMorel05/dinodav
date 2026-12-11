@@ -38,8 +38,7 @@ est réservée aux comptes listés dans `ADMIN_DISCORD_IDS` et affiche aussi l'i
 1. https://discord.com/developers/applications → *New Application* (ex. « Dav Rush »).
 2. *OAuth2* → copier le **Client ID** et générer le **Client Secret**.
 3. *OAuth2 → Redirects* : ajouter `https://dav-rush.davidson-si-nord.fr/auth/discord/callback`
-   (+ `https://uat.dav-rush.davidson-si-nord.fr/auth/discord/callback` et
-   `http://localhost:3000/auth/discord/callback` pour les tests).
+   (+ `http://localhost:3000/auth/discord/callback` pour les tests en local).
 
 ## Lancer en local
 ```
@@ -96,40 +95,13 @@ qui l'a lancée. Un joueur motivé peut encore tricher en appelant l'API à la m
 gonflant simplement son score.
 
 ## Déploiement Kubernetes
-Repris de davinterne (même cluster Scaleway, Traefik + Gateway API, cert-manager, registre Scaleway).
-Une seule image et un seul pod ; les scores sont dans `/data/db.json` sur un volume persistant
-(1 Gi, conservé même après `helm uninstall`).
+Une seule cible : la **prod** (`https://dav-rush.davidson-si-nord.fr`), pas d'UAT.
+Elle tourne sur le **même cluster Scaleway que davinterne-uat** (Traefik + Gateway API, cert-manager,
+registre Scaleway), dans le namespace `dav-rush`. Une seule image et un seul pod ; les scores sont dans
+`/data/db.json` sur un volume persistant (1 Gi, conservé même après `helm uninstall`).
 
-### CI (GitHub Actions)
-- push sur `main` → image `dav-rush:latest` ; push sur `develop` → `dav-rush-develop:latest`.
-- *Restart prod deployment* / *Restart uat deployment* (lancement manuel) : redémarre le pod pour prendre la nouvelle image.
-- Secrets GitHub du repo à créer (mêmes noms que davinterne) : `SCALEWAY_CONTAINER_REGISTRY_ENDPOINT`,
-  `SCALEWAY_REGISTRY_PASSWORD`, `SCALEWAY_KUBERNETES_KUBECONFIG_PROD`, `SCALEWAY_KUBERNETES_KUBECONFIG_UAT`.
-- Vérifier que `app.image.repo` dans `deployment/values*.yaml` correspond au registre de `SCALEWAY_CONTAINER_REGISTRY_ENDPOINT`.
+- **Déployer** : GitHub → *Actions* → **Deploy prod (main)** → *Run workflow*. Le bouton construit l'image
+  depuis `main`, applique le chart Helm et redémarre le pod.
+- Push sur `main` → la CI vérifie et pousse `dav-rush:latest`, sans déployer.
 
-### Première installation (depuis `deployment/`)
-```bash
-export KUBECONFIG=/chemin/vers/le/kubeconfig
-export NS=dav-rush-uat            # ou dav-rush pour la prod
-kubectl create namespace $NS
-kubectl apply -f secrets/access.yaml -n $NS
-kubectl -n $NS edit secret access   # jwt_secret, discord_client_id, discord_client_secret (base64)
-# secret d'accès au registre (comme pour davinterne)
-kubectl -n $NS create secret docker-registry registry-secret \
-  --docker-server=rg.fr-par.scw.cloud --docker-username=nologin --docker-password=<clé Scaleway>
-
-# UAT
-helm upgrade --install dav-rush-uat-release . -f values-uat.yaml -n dav-rush-uat
-# Prod
-helm upgrade --install dav-rush-release . -n dav-rush
-```
-Avant : remplir `admin_discord_ids` et `ends_at` dans `values*.yaml`, et faire pointer le DNS
-(`dav-rush.davidson-si-nord.fr`, `uat.dav-rush.davidson-si-nord.fr`) vers le LoadBalancer Traefik
-(`kubectl -n traefik get svc traefik`).
-
-Vérifier : `kubectl -n $NS get pods,gateway,httproute,certificate` puis `curl -I https://<host>/healthz`.
-
-### Sauvegarde du classement
-```bash
-kubectl -n dav-rush cp $(kubectl -n dav-rush get pod -l app=dav-rush -o name | cut -d/ -f2):/data/db.json ./db-backup.json
-```
+Installation, secrets (Kubernetes et GitHub), DNS et sauvegarde : voir [`deployment/README.md`](deployment/README.md).
