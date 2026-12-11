@@ -25,6 +25,8 @@ window.GAME_CONFIG = {
 
   // Une licorne toutes les X à Y secondes de jeu
   unicornEvery: [22, 35],
+  // Bonus licorne : triple saut pendant X secondes
+  unicornBonusSeconds: 10,
 
   // Hauteur (px au-dessus du sol) des lettres D-A-V et amplitude de leur va-et-vient.
   // Plus c'est haut, plus il faut un double saut parfait.
@@ -130,6 +132,9 @@ window.GAME_CONFIG = {
       this.lives = C.lives;
       this.invincibleUntil = 0;
       this.jumpsLeft = 2;
+      this.groundReady = true;     // le saut depuis le sol est disponible
+      this.bonusUntil = 0;         // fin du bonus triple saut (en secondes de jeu)
+      this.trailAt = 0;
       this.jumpedAt = -1e9;
       this.lastGroundedAt = 0;
       this.jumpBufferedAt = -1;
@@ -180,6 +185,9 @@ window.GAME_CONFIG = {
         this.letterSlots[letter] = this.add.image(W - 150 + i * 42, 82, `lettre-${letter}`)
           .setScale(0.62).setDepth(30).setAlpha(0.25).setTint(0x777788);
       });
+      this.bonusText = this.add.text(W / 2, 112, '', {
+        fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: '#ffffff', stroke: T.colors.primary, strokeThickness: 6,
+      }).setOrigin(0.5).setDepth(30);
       this.banner = this.add.text(W / 2, 160, '', {
         fontFamily: FONT, fontSize: '46px', fontStyle: '800', color: '#ffffff',
         stroke: T.colors.primary, strokeThickness: 10, align: 'center',
@@ -192,6 +200,8 @@ window.GAME_CONFIG = {
       this.papText.setText(String(this.counts.papillon));
       this.uniText.setText(String(this.counts.licorne));
       this.livesText.setText('♥'.repeat(Math.max(0, this.lives)));
+      const left = Math.ceil(this.bonusUntil - this.elapsed);
+      this.bonusText.setText(left > 0 ? `🦄 Triple saut : ${left} s` : '');
     }
 
     showBanner(text) {
@@ -348,6 +358,18 @@ window.GAME_CONFIG = {
       this.tryJump();
     }
 
+    get hasBonus() { return this.elapsed < this.bonusUntil; }
+    get maxJumps() { return this.hasBonus ? 3 : 2; }
+
+    /** Petite gerbe de papillons sous le joueur (double et triple saut pendant le bonus). */
+    burst() {
+      for (let i = 0; i < 7; i++) {
+        const b = this.add.image(this.player.x, this.player.y + 26, 'papillon').setDepth(9).setScale(0.45);
+        this.tweens.add({ targets: b, x: b.x + Phaser.Math.Between(-60, 30), y: b.y + Phaser.Math.Between(10, 50),
+          alpha: 0, scale: 0.15, angle: Phaser.Math.Between(-90, 90), duration: 500, onComplete: () => b.destroy() });
+      }
+    }
+
     /** Vraiment au sol : contact par le bas, pas en train de monter, et pas juste après un saut
      *  (le contact reste vrai une image après l'impulsion, ce qui offrait un 3e saut). */
     isGrounded() {
@@ -360,17 +382,21 @@ window.GAME_CONFIG = {
       const now = this.time.now;
       // Saut depuis le sol : seulement si on n'a pas encore sauté depuis le dernier contact
       // (« coyote time » de 100 ms pour pouvoir sauter juste après le bord).
-      const onGround = this.jumpsLeft === 2 && (this.isGrounded() || now - this.lastGroundedAt < 100);
+      const onGround = this.groundReady && (this.isGrounded() || now - this.lastGroundedAt < 100);
       if (onGround) {
         body.setVelocityY(-C.jumpVelocity);
-        this.jumpsLeft = 1;
-        this.jumpedAt = now;
+        this.jumpsLeft -= 1;
       } else if (this.jumpsLeft > 0 && now - this.jumpedAt > 80) {
         body.setVelocityY(-C.doubleJumpVelocity);
-        this.jumpsLeft = 0;
+        // Tombé d'un bord sans sauter : le saut « depuis le sol » est perdu
+        this.jumpsLeft -= this.groundReady ? 2 : 1;
+        this.jumpsLeft = Math.max(0, this.jumpsLeft);
+        if (this.hasBonus) this.burst();
       } else {
         return;
       }
+      this.groundReady = false;
+      this.jumpedAt = now;
       this.jumpBufferedAt = -1;
       this.lastGroundedAt = 0;
     }
@@ -399,6 +425,12 @@ window.GAME_CONFIG = {
       } else if (kind === 'licorne') {
         this.counts.licorne += 1;
         this.popText(x, y, `+${C.points.licorne}`, T.colors.pink, 32);
+        const hadBonus = this.hasBonus;
+        this.bonusUntil = this.elapsed + C.unicornBonusSeconds;
+        if (!hadBonus) {
+          this.jumpsLeft = Math.min(3, this.jumpsLeft + 1); // utilisable tout de suite, même en l'air
+          this.showBanner('Triple saut !');
+        }
         this.cameras.main.flash(150, 255, 180, 220);
       } else if (kind === 'lettre') {
         const L = letter;
@@ -521,6 +553,21 @@ window.GAME_CONFIG = {
         }
       }
 
+      // Bonus licorne : traînée colorée derrière le joueur
+      if (this.hasBonus) {
+        if (time - this.trailAt > 45) {
+          this.trailAt = time;
+          const colors = [0xff5c8a, 0xffd166, 0x7fd1ff, 0xb48cff, 0x8ef0a0];
+          const dot = this.add.circle(this.player.x - 14, this.player.y + Phaser.Math.Between(-20, 20), 5,
+            colors[Math.floor(time / 45) % colors.length], 0.9).setDepth(9);
+          this.tweens.add({ targets: dot, x: dot.x - 90, alpha: 0, scale: 0.3, duration: 450, onComplete: () => dot.destroy() });
+        }
+        const ending = this.bonusUntil - this.elapsed < 2;
+        this.player.setTint(ending && Math.floor(time / 150) % 2 ? 0xffffff : 0xffd6ec);
+      } else if (this.player.tintTopLeft !== 0xffffff && !this.over) {
+        this.player.clearTint();
+      }
+
       // Joueur : position fixe, animation de course
       const body = this.player.body;
       this.player.x = C.playerX;
@@ -528,7 +575,8 @@ window.GAME_CONFIG = {
       const grounded = this.isGrounded();
       if (grounded) {
         this.lastGroundedAt = time;
-        this.jumpsLeft = 2;
+        this.jumpsLeft = this.maxJumps;
+        this.groundReady = true;
         if (time - this.jumpBufferedAt < 120) this.tryJump();
         if (time - this.runFrameAt > 36000 / this.speed) {
           this.runFrameAt = time;
