@@ -17,17 +17,18 @@
     `<mask id="${mid}"><rect x="-5" y="-5" width="115" height="110" fill="#fff"/><circle cx="5" cy="72" r="19" fill="#000"/><circle cx="100" cy="72" r="19" fill="#000"/></mask>`;
 
   /* ================= Personnages ================= */
-  // Apparences PROVISOIRES : à affiner avec les photos de Nicolas et Aurore.
+  // Dessinés d'après leurs photos, dans le style des personnages de DrawVidson.
   const LOOKS = {
     nicolas: {
       name: 'Nicolas', role: 'Le directeur',
-      skin: '#f1c7a8', hair: '#6b5a4c', hairStyle: 'court', beard: null,
-      outfit: 'blazer', jacket: NIGHT, pants: '#232238', shoes: '#0d0d10', accent: P,
+      skin: '#f1c7a8', hair: '#8a7f74', hairStyle: 'degarni', beard: '#a39a90',
+      outfit: 'blazer', jacket: '#1f2440', shirt: '#ffffff', pants: '#22253a', shoes: '#0d0d10',
     },
     aurore: {
       name: 'Aurore', role: 'La RH',
-      skin: '#f3cfb3', hair: '#5a3420', hairStyle: 'long',
-      outfit: 'blouse', top: P, pants: '#2c3e66', shoes: '#1b1b21', accent: '#ffffff',
+      skin: '#f4d2bd', hair: '#2e1d16', hairStyle: 'carre',
+      outfit: 'blouse', top: '#f2ece1', pants: '#4f5240', shoes: '#f7f7f5',
+      shortSleeves: true, wideLegs: true, lanyard: true, earrings: true, lips: '#c25a6a',
     },
   };
 
@@ -38,47 +39,73 @@
   };
 
   function hair(l) {
-    if (l.hairStyle === 'long') {
+    if (l.hairStyle === 'carre') {
+      // Carré long brun foncé, raie sur le côté, jusqu'aux épaules
       return {
-        back: `<path d="M-14,-84 a14,14 0 0 1 28,0 v22 q-3,3 -7,1 v-18 h-14 v18 q-4,2 -7,-1z" fill="${l.hair}"/>`,
-        front: `<path d="M-12.8,-81 C-14,-92 -7,-97 0,-97 C8,-97 14,-91 12.8,-81 C9,-88 3,-89 -2,-87 C-6,-86 -10,-84 -12.8,-81Z" fill="${l.hair}"/>`,
+        back: `<path d="M-14.8,-84 C-15.5,-98 15.5,-98 14.8,-84 L16,-63 Q9,-58.5 5,-64.5 L5,-71 L-5,-71 L-5,-64.5 Q-9,-58.5 -16,-63 Z" fill="${l.hair}"/>`,
+        front: `<path d="M-12.9,-79 C-14.5,-93 -6,-97.5 1,-97 C9,-96.5 14.5,-92 12.9,-79 C12,-86 8,-91 3,-91.5 C-2,-90.5 -9,-86 -12.9,-79 Z" fill="${l.hair}"/>
+          <path d="M-12.9,-82 Q-14.2,-71 -11.5,-66 L-9.2,-66.5 Q-11.4,-73 -10.8,-82 Z" fill="${l.hair}"/>
+          <path d="M12.9,-82 Q14.2,-71 11.5,-66 L9.2,-66.5 Q11.4,-73 10.8,-82 Z" fill="${l.hair}"/>
+          <path d="M-4,-95 q6,-1.6 12,1.5" stroke="#fff" stroke-opacity=".16" stroke-width="1" fill="none"/>`,
       };
     }
+    // Dégarni : cheveux courts gris-châtain sur les côtés, dessus très court
     return {
       back: '',
-      front: `<path d="M-12.6,-79.5 C-13.8,-90 -8,-96 0,-96 C8,-96 13.8,-90 12.6,-79.5 L11.2,-79.5 C11.2,-85 9.6,-88.6 6.6,-89.6 Q3.2,-88.4 0,-88.8 Q-3.2,-88.4 -6.6,-89.6 C-9.6,-88.6 -11.2,-85 -11.2,-79.5 Z" fill="${l.hair}"/>`,
+      front: `<path d="M-12.8,-79 C-13.8,-86 -12.4,-90 -9.4,-92.4 L-8.4,-88.6 C-10.4,-86.4 -11.2,-83 -11.3,-79 Z" fill="${l.hair}"/>
+        <path d="M12.8,-79 C13.8,-86 12.4,-90 9.4,-92.4 L8.4,-88.6 C10.4,-86.4 11.2,-83 11.3,-79 Z" fill="${l.hair}"/>
+        <path d="M-9.4,-92.4 C-5,-96.2 5,-96.2 9.4,-92.4 C5,-94 -5,-94 -9.4,-92.4 Z" fill="${l.hair}" opacity=".55"/>
+        <path d="M-5,-93.8 q5,-1.2 10,0" stroke="#fff" stroke-opacity=".22" stroke-width="1" fill="none"/>`,
     };
   }
 
   function character(l, pose) {
     const p = POSES[pose];
-    const leg = (x, a) => `<g transform="rotate(${a} ${x} -40)"><rect x="${x - 3.8}" y="-42" width="7.6" height="40" rx="2.5" fill="${l.pants}"/><ellipse cx="${x + 1.5}" cy="-1.8" rx="5.6" ry="2.5" fill="${l.shoes}"/></g>`;
+    const lw = l.wideLegs ? 10 : 7.6;
+    const leg = (x, a) => `<g transform="rotate(${a} ${x} -40)"><rect x="${x - lw / 2}" y="-43" width="${lw}" height="40" rx="${l.wideLegs ? 3.5 : 2.5}" fill="${l.pants}"/>
+      <ellipse cx="${x + 1.5}" cy="-1.8" rx="5.8" ry="2.6" fill="${l.shoes}" stroke="${l.shoes === '#f7f7f5' ? '#c9c9c4' : 'none'}" stroke-width=".6"/></g>`;
     const sleeve = l.outfit === 'blazer' ? l.jacket : l.top;
-    const arm = (x, a) => `<g transform="rotate(${a} ${x} -63)"><line x1="${x}" y1="-63" x2="${x}" y2="-42" stroke="${sleeve}" stroke-width="6.5" stroke-linecap="round"/><circle cx="${x}" cy="-38.5" r="3" fill="${l.skin}"/></g>`;
+    const arm = (x, a) => `<g transform="rotate(${a} ${x} -63)">${l.shortSleeves
+      ? `<line x1="${x}" y1="-55" x2="${x}" y2="-42" stroke="${l.skin}" stroke-width="5.4" stroke-linecap="round"/>
+         <line x1="${x}" y1="-63" x2="${x}" y2="-54" stroke="${sleeve}" stroke-width="7.4" stroke-linecap="round"/>`
+      : `<line x1="${x}" y1="-63" x2="${x}" y2="-42" stroke="${sleeve}" stroke-width="6.5" stroke-linecap="round"/>`}
+      <circle cx="${x}" cy="-38.5" r="3" fill="${l.skin}"/></g>`;
     const torso = l.outfit === 'blazer'
-      ? `<rect x="-12.5" y="-70" width="25" height="30" rx="7" fill="#f7f8fa"/>
+      ? `<rect x="-12.5" y="-70" width="25" height="30" rx="7" fill="${l.shirt}"/>
          <path d="M-12.5,-63 q0,-7 7,-7 h1.5 l5,14 v16 h-13.5z" fill="${l.jacket}"/>
          <path d="M12.5,-63 q0,-7 -7,-7 h-1.5 l-5,14 v16 h13.5z" fill="${l.jacket}"/>
-         <path d="M-4,-70 l4,5 l4,-5 l-1.5,-1.5 l-2.5,3 l-2.5,-3z" fill="#fff"/>
-         <path d="M6,-60 h4 l-1,3 h-2z" fill="${l.accent}"/>`
-      : `<rect x="-12.5" y="-70" width="25" height="28" rx="8" fill="${l.top}"/>
-         <path d="M-5,-70 l5,7 l5,-7z" fill="${l.skin}"/>
-         <rect x="-12.5" y="-46" width="25" height="4" rx="2" fill="#000" opacity=".15"/>`;
+         <path d="M-5.5,-70 l5.5,14 M5.5,-70 l-5.5,14" stroke="#3a3f5c" stroke-width="1.1" fill="none"/>
+         <path d="M-4,-70 l4,5 l4,-5 l-1.5,-1.5 l-2.5,3 l-2.5,-3z" fill="#fff" stroke="#d9dde3" stroke-width=".6"/>
+         <circle cx="0" cy="-51" r=".9" fill="#4a4a55"/>`
+      : `<rect x="-12.5" y="-70" width="25" height="29" rx="8" fill="${l.top}"/>
+         <path d="M-5.5,-70 l5.5,9 l5.5,-9z" fill="${l.skin}"/>
+         <path d="M-5.5,-70 Q-1,-58 9,-45" stroke="#d8cfbf" stroke-width="1" fill="none"/>
+         ${l.lanyard ? `<path d="M-5,-70 L-0.5,-52 M5,-70 L0.5,-52" stroke="${ROSE}" stroke-width="1.5"/>
+           <path d="M-3.4,-67 l.8,1 M3.4,-67 l-.8,1" stroke="#fff" stroke-width=".8"/>
+           <rect x="-3" y="-52" width="6" height="7.5" rx="1" fill="#fff" stroke="#bbb" stroke-width=".5"/>
+           <rect x="-2" y="-50.5" width="4" height="1.4" fill="${P}"/>` : ''}`;
     const h = hair(l);
+    const face = `
+      <circle cx="-4.2" cy="-81.5" r="1.5" fill="#1b1b1b"/><circle cx="4.2" cy="-81.5" r="1.5" fill="#1b1b1b"/>
+      <path d="M-6.2,-85.6 q2,-1 4,-.4 M6.2,-85.6 q-2,-1 -4,-.4" stroke="${l.hairStyle === 'carre' ? l.hair : '#7d746b'}" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      ${l.beard ? `<g fill="${l.beard}">
+          <path d="M-11.9,-79 q.6,6.6 4.8,9.2 q7.1,3.4 14.2,0 q4.2,-2.6 4.8,-9.2 q-1.6,3 -4.4,4.2 q-5.8,-1.4 -15,0 q-2.8,-1.2 -4.4,-4.2z" opacity=".8"/>
+          <path d="M-4.6,-77.4 q4.6,-1.8 9.2,0 q-4.6,.6 -9.2,0z" opacity=".95"/></g>` : ''}
+      <path d="M-3.5,-75.3 q3.5,2.6 7,0" stroke="${l.lips || '#7a3b2a'}" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+      ${l.earrings ? `<circle cx="-12.4" cy="-75" r="1.1" fill="#d8b25a"/><circle cx="12.4" cy="-75" r="1.1" fill="#d8b25a"/>` : ''}
+      ${l.hairStyle === 'carre' ? `<circle cx="-7.2" cy="-77.8" r="2" fill="${ROSE}" opacity=".3"/><circle cx="7.2" cy="-77.8" r="2" fill="${ROSE}" opacity=".3"/>` : ''}`;
     const body = `
       ${h.back}
       ${leg(-4.8, p.legL)}${arm(-11, p.armL)}
       ${leg(4.8, p.legR)}
-      <rect x="-10.5" y="-46" width="21" height="8" rx="2.5" fill="${l.pants}"/>
+      <rect x="-11" y="-46" width="22" height="8" rx="2.5" fill="${l.pants}"/>
       ${torso}
       ${arm(11, p.armR)}
       <rect x="-3.5" y="-74" width="7" height="6" fill="${l.skin}"/>
-      <ellipse cx="-12.4" cy="-81" rx="2.4" ry="3.4" fill="${l.skin}"/><ellipse cx="12.4" cy="-81" rx="2.4" ry="3.4" fill="${l.skin}"/>
+      ${l.hairStyle === 'carre' ? '' : `<ellipse cx="-12.4" cy="-81" rx="2.4" ry="3.4" fill="${l.skin}"/><ellipse cx="12.4" cy="-81" rx="2.4" ry="3.4" fill="${l.skin}"/>`}
       <circle cx="0" cy="-82" r="12.5" fill="${l.skin}"/>
       ${h.front}
-      <circle cx="-4.2" cy="-81" r="1.5" fill="#1b1b1b"/><circle cx="4.2" cy="-81" r="1.5" fill="#1b1b1b"/>
-      <path d="M-3.5,-75.5 q3.5,2.5 7,0" stroke="#7a3b2a" stroke-width="1.3" fill="none" stroke-linecap="round"/>
-      ${l.hairStyle === 'long' ? `<circle cx="-7" cy="-77.5" r="2" fill="${ROSE}" opacity=".35"/><circle cx="7" cy="-77.5" r="2" fill="${ROSE}" opacity=".35"/>` : ''}`;
+      ${face}`;
     return svg(40, 70, '-34 -112 68 119', body);
   }
 
@@ -108,8 +135,9 @@
   /* ================= Obstacles ================= */
   const OBST = {
     // Bureaux
-    chaise: svg(42, 48, '0 0 42 48', `<rect x="8" y="0" width="26" height="24" rx="6" fill="#2a2840"/><rect x="11" y="3" width="20" height="17" rx="4" fill="${P}" opacity=".55"/>
-      <rect x="4" y="24" width="34" height="7" rx="3" fill="#35334f"/><rect x="19" y="31" width="4" height="9" fill="#8a8aa0"/>
+    chaise: svg(42, 48, '0 0 42 48', `<rect x="12" y="-2" width="18" height="6" rx="3" fill="#1d1d22"/><rect x="8" y="4" width="26" height="22" rx="6" fill="#1d1d22"/>
+      <path d="M11,9 h20 M11,14 h20 M11,19 h20" stroke="#3a3a42" stroke-width="2"/>
+      <rect x="4" y="24" width="34" height="7" rx="3" fill="#24242a"/><rect x="19" y="31" width="4" height="9" fill="#8a8aa0"/>
       <path d="M7,44 H35" stroke="#8a8aa0" stroke-width="3"/><circle cx="7" cy="45" r="3" fill="#111"/><circle cx="21" cy="45" r="3" fill="#111"/><circle cx="35" cy="45" r="3" fill="#111"/>`),
     carton: svg(44, 38, '0 0 44 38', `<rect width="44" height="38" rx="2" fill="#c08a55"/><rect width="44" height="7" fill="#a06f3f"/>
       <rect x="19" width="6" height="38" fill="#e3d2ad"/><text x="10" y="30" font-family="Arial" font-weight="700" font-size="8" fill="#6d4a24">DAV</text>`),
@@ -147,30 +175,130 @@
   /* ================= Décors (tuiles de 480 px) ================= */
   const rnd = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-  // --- Bureaux de Dav (provisoire, à ajuster avec les photos) ---
+  // --- Bureaux de Dav (d'après les photos) : tuiles de 960 px ---
+  // Plan du fond : accueil (mur blanc, lettres DAVIDSON en mosaïque, papillon en mousse,
+  // plafond bois + ampoules), salle de réunion jaune vitrée, Davidson Bar (mur bleu canard,
+  // poutre bois et plantes), open space (mur vert sauge, fenêtre à croisillons bois).
   const farBureau = (() => {
+    const W = 960, H = 450;
     let s = '';
-    for (const x of [20, 270]) {
-      s += `<rect x="${x}" y="30" width="190" height="170" rx="4" fill="#332e63"/><rect x="${x + 8}" y="38" width="174" height="154" fill="#1b1a44"/>`;
-      const r = rnd(x + 7);
-      for (let i = 0; i < 8; i++) {
-        const bh = 30 + r() * 80;
-        s += `<rect x="${x + 10 + i * 21}" y="${192 - bh}" width="18" height="${bh}" fill="#2c2b5e"/>`;
-        for (let wy = 196 - bh; wy < 186; wy += 10) if (r() > 0.5) s += `<rect x="${x + 14 + i * 21}" y="${wy}" width="4" height="4" fill="#ffd98a" opacity=".7"/>`;
-      }
-      s += `<rect x="${x + 93}" y="38" width="5" height="154" fill="#332e63"/>`;
+    // Plafond en dalles blanches
+    s += `<rect width="${W}" height="120" fill="#eef0f1"/>`;
+    for (let x = 0; x <= W; x += 64) s += `<path d="M${x},0 V120" stroke="#d6d9dc" stroke-width="2"/>`;
+    for (let y = 0; y <= 120; y += 40) s += `<path d="M0,${y} H${W}" stroke="#d6d9dc" stroke-width="2"/>`;
+    for (const x of [96, 480, 610, 900]) s += `<circle cx="${x}" cy="60" r="12" fill="#fffbe8" opacity=".6"/><circle cx="${x}" cy="60" r="6" fill="#fff"/>`;
+    s += `<rect x="740" y="44" width="90" height="28" fill="#dfe2e5" stroke="#c7cbcf"/><path d="M748,52 h74 M748,58 h74 M748,64 h74" stroke="#b9bdc2" stroke-width="2"/>`;
+    s += `<rect y="118" width="${W}" height="4" fill="#d0d3d6"/>`;
+
+    // 1. Accueil : mur blanc
+    s += `<rect x="0" y="122" width="330" height="318" fill="#f6f5f2"/>`;
+    s += `<text x="34" y="252" font-family="Figtree, 'Arial Black', Arial, sans-serif" font-weight="800" font-size="44" letter-spacing="3"
+      fill="url(#mosaic)" stroke="#3a3a3a" stroke-width=".8">DAVIDSON</text>`;
+    s += `<g transform="translate(118 272) scale(.56)">
+      <g mask="url(#mm)" fill="#5e8b37" stroke="#c8a46a" stroke-width="6"><path d="M0,0 A50,50 0 0 1 0,100 Z"/><path d="M105,0 A50,50 0 0 0 105,100 Z"/></g>
+      <g mask="url(#mm)" fill="#7fae4a" opacity=".55">${[[10, 20], [25, 45], [12, 70], [80, 25], [92, 50], [70, 80]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6"/>`).join('')}</g></g>`;
+    // Plafond en lattes de bois + ampoules à filament
+    s += `<path d="M176,96 L322,96 L346,150 L200,150 Z" fill="#e39a4b"/>`;
+    for (let y = 102; y < 150; y += 8) s += `<path d="M${176 + (y - 96) * 0.44},${y} H${322 + (y - 96) * 0.44}" stroke="#c97d33" stroke-width="2"/>`;
+    for (const [x, len] of [[222, 58], [252, 84], [282, 66], [312, 92]]) {
+      s += `<path d="M${x},150 V${150 + len}" stroke="#2b2b2b" stroke-width="1.5"/><rect x="${x - 3}" y="${148 + len}" width="6" height="5" fill="#2b2b2b"/>
+        <circle cx="${x}" cy="${160 + len}" r="13" fill="#ffd27a" opacity=".3"/><ellipse cx="${x}" cy="${159 + len}" rx="4.5" ry="7" fill="#ffb43a"/>`;
     }
-    s += `<g transform="translate(224 70) scale(.34)">${butterflyShape('bg', 'bm')}</g>`;
-    s += `<text x="240" y="125" text-anchor="middle" font-family="Figtree, Arial, sans-serif" font-weight="800" font-size="13" fill="#fff" opacity=".9">davidson</text>`;
-    return svg(480, 260, '0 0 480 260', `<rect width="480" height="260" fill="#241f4a"/>${s}<rect y="250" width="480" height="10" fill="#1a1638"/>`, butterflyDefs('bg', 'bm'));
+
+    // 2. Salle de réunion jaune derrière une cloison vitrée
+    s += `<rect x="330" y="122" width="16" height="318" fill="#c9ccd1"/>`;
+    s += `<rect x="346" y="122" width="254" height="318" fill="#f2b632"/><rect x="346" y="380" width="254" height="60" fill="#d9c9a8"/>`;
+    s += `<ellipse cx="470" cy="352" rx="70" ry="10" fill="#fafafa"/><rect x="466" y="352" width="8" height="58" fill="#e6e6e6"/>`;
+    for (const [x, c] of [[400, '#7a2d4f'], [440, '#2c5d8a'], [505, '#7a2d4f'], [545, '#2c5d8a']]) {
+      s += `<path d="M${x},330 h22 v28 h-22z" fill="${c}"/><path d="M${x + 2},358 v40 M${x + 20},358 v40" stroke="#8a6a4a" stroke-width="3"/>`;
+    }
+    s += `<rect x="346" y="122" width="254" height="318" fill="#fff" opacity=".22"/>`;
+    s += `<path d="M420,122 V440 M520,122 V440" stroke="#b9bec5" stroke-width="5"/><rect x="346" y="290" width="254" height="14" fill="#fff" opacity=".55"/>`;
+    s += `<path d="M360,140 l40,120 M540,150 l30,90" stroke="#fff" stroke-width="5" opacity=".35"/>`;
+
+    // 3. Davidson Bar : mur bleu canard, poutre bois, plantes suspendues
+    s += `<rect x="600" y="122" width="16" height="318" fill="#c9ccd1"/><rect x="616" y="122" width="214" height="318" fill="#1a9aa6"/>`;
+    s += `<rect x="660" y="250" width="70" height="5" fill="#c9965a"/><rect x="666" y="232" width="10" height="18" fill="#d6213a"/><rect x="682" y="238" width="16" height="12" fill="#f2efe8"/><rect x="706" y="228" width="8" height="22" fill="#6b4a2b"/>`;
+    s += `<rect x="616" y="150" width="214" height="30" fill="#c9965a"/>`;
+    s += `<rect x="702" y="128" width="46" height="56" rx="2" fill="#171717"/>
+      <g transform="translate(715 134) scale(.19)"><g mask="url(#mm)" fill="#d6213a"><path d="M0,0 A50,50 0 0 1 0,100 Z"/><path d="M105,0 A50,50 0 0 0 105,100 Z"/></g></g>
+      <text x="725" y="170" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="7.5" fill="#fff">DAVIDSON</text>
+      <text x="725" y="179" text-anchor="middle" font-family="Arial, sans-serif" font-size="6" fill="#fff">BAR</text>`;
+    const r = rnd(5);
+    for (let x = 618; x < 828; x += 9) {
+      const len = 20 + r() * 50;
+      for (let y = 182; y < 182 + len; y += 8) s += `<ellipse cx="${x + r() * 6 - 3}" cy="${y}" rx="${4 + r() * 3}" ry="3.5" fill="${['#4f8f2f', '#6aa83a', '#3c7a26', '#8cc54a'][Math.floor(r() * 4)]}"/>`;
+    }
+    for (let y = 180; y < 420; y += 7) s += `<ellipse cx="${812 + Math.sin(y / 15) * 5}" cy="${y}" rx="6" ry="4" fill="${y % 14 ? '#4f8f2f' : '#6aa83a'}"/>`;
+
+    // 4. Open space : mur vert sauge, fenêtre intérieure à croisillons bois, planning au tableau blanc
+    s += `<rect x="830" y="122" width="130" height="318" fill="#a8c2bd"/>`;
+    s += `<rect x="842" y="200" width="108" height="118" fill="#cfdcd9"/><rect x="848" y="206" width="96" height="106" fill="#f3f3f0"/>`;
+    s += `<rect x="858" y="220" width="76" height="54" fill="#fff" stroke="#9a9a9a"/>`;
+    for (let x = 866; x < 934; x += 10) s += `<path d="M${x},220 V274" stroke="#444" stroke-width=".8"/>`;
+    for (let y = 228; y < 274; y += 8) s += `<path d="M858,${y} H934" stroke="#444" stroke-width=".8"/>`;
+    for (const [x, y, c] of [[870, 232, '#ff5c8a'], [890, 244, '#3aa0ff'], [910, 256, '#ffd166'], [880, 262, '#3aa0ff']]) s += `<rect x="${x}" y="${y}" width="6" height="4" fill="${c}"/>`;
+    s += `<path d="M848,206 L944,312 M944,206 L848,312" stroke="#c98b4b" stroke-width="5"/><rect x="848" y="206" width="96" height="106" fill="none" stroke="#c98b4b" stroke-width="6"/>`;
+
+    // Plinthe
+    s += `<rect y="432" width="${W}" height="8" fill="#ffffff"/><rect y="440" width="${W}" height="10" fill="#e8dcc6"/>`;
+
+    const mosaic = `<pattern id="mosaic" width="8" height="8" patternUnits="userSpaceOnUse">
+        <rect width="4" height="4" fill="#d6213a"/><rect x="4" width="4" height="4" fill="#3aa0ff"/>
+        <rect y="4" width="4" height="4" fill="#ffd166"/><rect x="4" y="4" width="4" height="4" fill="#2a9d8f"/></pattern>
+      <mask id="mm"><rect x="-5" y="-5" width="115" height="110" fill="#fff"/><circle cx="5" cy="72" r="19" fill="#000"/><circle cx="100" cy="72" r="19" fill="#000"/></mask>`;
+    return svg(W, H, `0 0 ${W} ${H}`, s, mosaic);
   })();
-  const nearBureau = svg(480, 160, '0 0 480 160', [30, 270].map((x) => `
-      <rect x="${x}" y="100" width="150" height="9" rx="2" fill="#e8e6f0"/><rect x="${x + 8}" y="109" width="6" height="51" fill="#9a98ad"/><rect x="${x + 136}" y="109" width="6" height="51" fill="#9a98ad"/>
-      <rect x="${x + 20}" y="62" width="52" height="34" rx="3" fill="#15142a"/><rect x="${x + 24}" y="66" width="44" height="26" fill="${P}" opacity=".55"/><rect x="${x + 42}" y="96" width="8" height="5" fill="#15142a"/>
-      <rect x="${x + 80}" y="70" width="40" height="26" rx="3" fill="#15142a"/><rect x="${x + 83}" y="73" width="34" height="20" fill="#7fd1ff" opacity=".45"/>
-      <rect x="${x + 128}" y="84" width="16" height="16" rx="2" fill="#b45f3c"/><circle cx="${x + 136}" cy="74" r="12" fill="#3f9b4f"/><circle cx="${x + 128}" cy="80" r="8" fill="#4caf5e"/>`).join(''));
-  const groundBureau = svg(64, 120, '0 0 64 120', `<rect width="64" height="120" fill="#3a3466"/><rect width="64" height="10" fill="#c9c6dc"/><rect y="10" width="64" height="3" fill="${P}"/>
-    <path d="M0,40 h64 M0,72 h64 M0,104 h64" stroke="#000" stroke-opacity=".12" stroke-width="2"/>`);
+
+  // Premier plan : bureaux bois à pieds en X, fauteuils noirs, poufs roses, canapé à motifs,
+  // arbre en fleurs, comptoir du bar et tabourets, plante en pot blanc.
+  const nearBureau = (() => {
+    let s = '';
+    // Bureau bois à pieds en X blancs + écran + fauteuil noir
+    s += `<rect x="20" y="96" width="190" height="8" rx="1" fill="#dcb57e"/>`;
+    for (const x of [34, 154]) s += `<path d="M${x},104 L${x + 42},160 M${x + 42},104 L${x},160" stroke="#f2f2f0" stroke-width="5"/>`;
+    s += `<rect x="60" y="58" width="54" height="34" rx="2" fill="#18181c"/><rect x="63" y="61" width="48" height="27" fill="#5f87c9" opacity=".6"/><rect x="83" y="92" width="10" height="5" fill="#18181c"/>`;
+    s += `<rect x="130" y="86" width="34" height="10" rx="1" fill="#2b2b30"/><rect x="150" y="88" width="10" height="8" fill="#e8e8e8"/>`;
+    const chair = (x) => `<rect x="${x}" y="54" width="22" height="10" rx="4" fill="#1d1d22"/><rect x="${x - 2}" y="66" width="26" height="40" rx="6" fill="#1d1d22"/>
+      <path d="M${x + 2},72 h18 M${x + 2},80 h18 M${x + 2},88 h18 M${x + 2},96 h18" stroke="#3a3a42" stroke-width="2"/>
+      <rect x="${x - 4}" y="106" width="34" height="9" rx="3" fill="#24242a"/><rect x="${x + 9}" y="115" width="5" height="30" fill="#6d6d75"/>
+      <path d="M${x - 6},156 H${x + 30}" stroke="#6d6d75" stroke-width="4"/>
+      <circle cx="${x - 6}" cy="158" r="2.5" fill="#111"/><circle cx="${x + 12}" cy="158" r="2.5" fill="#111"/><circle cx="${x + 30}" cy="158" r="2.5" fill="#111"/>`;
+    s += chair(222);
+
+    // Coin accueil : fauteuil rose, pouf rose, table d'appoint et orchidée, canapé à motifs
+    s += `<rect x="290" y="92" width="10" height="50" rx="4" fill="#2b2b2b"/><rect x="294" y="96" width="40" height="34" rx="10" fill="#e8aab6"/><rect x="292" y="126" width="46" height="18" rx="6" fill="#df9fac"/>
+      <path d="M298,144 v16 M332,144 v16" stroke="#2b2b2b" stroke-width="3"/>`;
+    s += `<path d="M352,126 h34 l-6,34 h-22z" fill="none" stroke="#1d1d1d" stroke-width="2"/><ellipse cx="369" cy="126" rx="18" ry="4" fill="#1d1d1d"/>
+      <path d="M362,124 q-2,-10 4,-14 h8 q6,4 4,14z" fill="#8a8f7a"/><path d="M369,110 q-4,-20 6,-34" stroke="#5c8a3a" stroke-width="1.5" fill="none"/>
+      ${[[372, 80], [380, 76], [366, 88], [378, 92]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#e9a8c8"/>`).join('')}`;
+    s += `<rect x="398" y="112" width="40" height="34" rx="14" fill="#e8aab6"/><rect x="398" y="112" width="40" height="8" rx="4" fill="#f0bcc6"/>`;
+    s += `<path d="M450,100 q0,-8 10,-8 h70 q10,0 10,8 v42 h-90z" fill="url(#pied)"/><rect x="446" y="118" width="98" height="26" rx="6" fill="url(#pied)"/>
+      <path d="M456,144 v14 M534,144 v14" stroke="#c9965a" stroke-width="4"/>`;
+
+    // Arbre en fleurs dans un bac blanc
+    s += `<path d="M600,160 v-38 h52 v38z" fill="#fff"/><rect x="598" y="118" width="56" height="6" fill="#f1f1f1"/>
+      <path d="M626,120 q-4,-40 6,-70 M628,80 q14,-16 26,-20 M626,92 q-18,-14 -30,-14" stroke="#a46a3c" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+    const r = rnd(11);
+    for (let i = 0; i < 90; i++) {
+      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 52;
+      s += `<circle cx="${626 + Math.cos(a) * d * 1.1}" cy="${52 + Math.sin(a) * d * 0.75}" r="${2.5 + r() * 2.5}" fill="${['#fbf6e6', '#ffffff', '#f3e9c8', '#9bc56a'][Math.floor(r() * 4)]}"/>`;
+    }
+
+    // Comptoir du Davidson Bar + tabourets
+    s += `<rect x="690" y="86" width="180" height="9" rx="1" fill="#d9ae74"/><rect x="696" y="95" width="168" height="65" fill="#6e2347"/><rect x="860" y="95" width="10" height="65" fill="#c9965a"/>`;
+    for (const x of [712, 752, 792, 832]) s += `<path d="M${x},116 q14,-6 28,0 l-2,6 h-24z" fill="#f2efe8"/><path d="M${x + 4},122 l-4,38 M${x + 24},122 l4,38 M${x + 2},142 h26" stroke="#c9965a" stroke-width="3"/>`;
+
+    // Plante en grand pot blanc
+    s += `<path d="M904,160 l-4,-46 h40 l-4,46z" fill="#fff" stroke="#e6e6e6"/>`;
+    for (const [dx, dy] of [[-22, -40], [-12, -56], [0, -62], [12, -54], [22, -38], [-28, -20], [28, -18]]) s += `<path d="M920,114 q${dx / 2},${dy / 2 - 8} ${dx},${dy}" stroke="#3f8f3a" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+
+    const defs = `<pattern id="pied" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#2a2a30"/><path d="M0,4 l4,-4 l4,4 l-4,4z" fill="#f2f2f2"/></pattern>`;
+    return svg(960, 160, '0 0 960 160', s, defs);
+  })();
+  const groundBureau = svg(64, 120, '0 0 64 120', `<rect width="64" height="120" fill="#e0c497"/><rect width="64" height="5" fill="#b8955f"/>
+    ${[0, 1, 2, 3, 4].map((i) => `<path d="M0,${5 + i * 23} h64" stroke="#caa877" stroke-width="1.5"/><path d="M${(i * 37) % 64},${5 + i * 23} v23" stroke="#caa877" stroke-width="1.5"/>
+      <path d="M4,${14 + i * 23} q16,-3 30,0 t28,1" stroke="#d3b483" stroke-width="1" fill="none"/>`).join('')}`);
 
   // --- Rues de Lille : pignons flamands, beffroi ---
   const facade = (x, w, h, color, r) => {
@@ -248,7 +376,7 @@
     'lettre-D': [56, 60, letter('D')],
     'lettre-A': [56, 60, letter('A')],
     'lettre-V': [56, 60, letter('V')],
-    'far-bureau': [480, 260, farBureau], 'near-bureau': [480, 160, nearBureau], 'ground-bureau': [64, 120, groundBureau],
+    'far-bureau': [960, 450, farBureau], 'near-bureau': [960, 160, nearBureau], 'ground-bureau': [64, 120, groundBureau],
     'far-ville': [480, 260, farVille], 'near-ville': [480, 160, nearVille], 'ground-ville': [64, 120, groundVille],
     'far-stade': [480, 260, farStade], 'near-stade': [480, 160, nearStade], 'ground-stade': [64, 120, groundStade],
   };

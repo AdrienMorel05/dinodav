@@ -93,7 +93,8 @@ window.GAME_CONFIG = {
             sky.fillStyle(0xfff6d5).fillRect(x - 26, 56, 52, 18);
           }
         }
-        const far = this.add.tileSprite(0, C.groundY - 260, W, 260, `far-${key}`).setOrigin(0, 0);
+        const farH = this.textures.get(`far-${key}`).getSourceImage().height;
+        const far = this.add.tileSprite(0, C.groundY - farH, W, farH, `far-${key}`).setOrigin(0, 0);
         const near = this.add.tileSprite(0, C.groundY - 160, W, 160, `near-${key}`).setOrigin(0, 0);
         this.layers[key] = [sky, far, near];
       }
@@ -163,6 +164,10 @@ window.GAME_CONFIG = {
     createHud() {
       const W = C.width;
       const style = { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: '#ffffff', stroke: '#131033', strokeThickness: 5 };
+      // Fonds semi-transparents : le HUD reste lisible sur le plafond blanc des bureaux
+      this.add.graphics().setDepth(29).fillStyle(0x131033, 0.55)
+        .fillRoundedRect(8, 8, 200, 92, 14)
+        .fillRoundedRect(W - 196, 8, 188, 104, 14);
       this.scoreText = this.add.text(20, 14, '0', style).setDepth(30);
       this.add.image(34, 70, 'papillon').setDepth(30);
       this.papText = this.add.text(54, 56, '0', { ...style, fontSize: '22px' }).setDepth(30);

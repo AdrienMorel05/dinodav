@@ -118,3 +118,4 @@ h1 { font-weight: 800; }
   display: inline-block; padding: 6px 16px; border-radius: 999px; font-weight: 800; letter-spacing: .05em;
   background: linear-gradient(135deg, #4B2A7B, var(--primary), #F29BC4); color: #fff;
 }
+#pause-btn { background: #131033cc; color: #fff; border-color: var(--accent); z-index: 2; }

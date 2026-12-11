@@ -19,7 +19,7 @@ et refuse les parties incohérentes. Si tu changes le barème, modifie-le **à d
 ## Personnaliser
 - `public/theme.js` : nom du concours, lot, couleurs (charte Davidson SI Nord, mêmes valeurs que DrawVidson).
 - `public/art.js` : tous les visuels en SVG (personnages, papillon, licorne, lettres, obstacles, décors).
-  Les apparences de Nicolas et Aurore sont dans `LOOKS` (provisoires, à affiner avec leurs photos).
+  Les apparences de Nicolas et Aurore sont dans `LOOKS` (dessinées d'après leurs photos, avec leur accord).
 - `public/game.js` → `GAME_CONFIG` : vitesse, vies, points, fréquence des licornes,
   hauteur des lettres (`letterHeight` : plus c'est haut, plus c'est dur), obstacles de chaque lieu.
 - Remplacer un dessin par une image : `GAME_CONFIG.images`, avec la clé du visuel dans `art.js`.
