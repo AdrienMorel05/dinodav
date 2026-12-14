@@ -25,8 +25,17 @@ window.GAME_CONFIG = {
 
   // Une licorne toutes les X à Y secondes de jeu
   unicornEvery: [22, 35],
-  // Bonus licorne : triple saut pendant X secondes
+  // Espacement du parcours en TEMPS (comme le dinosaure de Chrome) : plus ça va vite, plus les obstacles
+  // sont loin en pixels, pour toujours avoir la place de retomber et de choisir son saut.
+  // Écart entre deux obstacles (s) : se resserre au fil de la course, de « start » (début) à « end » (vitesse max).
+  // Puis marge avant/après un trou (s), longueur d'un morceau de sol entre deux trous (s)
+  obstacleGapSeconds: { start: [1.0, 1.4], end: [0.65, 1.0] },
+  edgeGapSeconds: 0.5,
+  chunkSeconds: [1.6, 2.6],
+  // Bonus licorne pendant X secondes, selon le personnage : triple saut ou invincibilité
+  // (invincible : les obstacles ne font plus perdre de cœur ; les trous restent mortels)
   unicornBonusSeconds: 5,
+  unicornBonus: { nicolas: 'triple', aurore: 'invincible' },
 
   // Hauteur (px au-dessus du sol) des lettres D-A-V et amplitude de leur va-et-vient.
   // Plus c'est haut, plus il faut un double saut parfait.
@@ -38,8 +47,8 @@ window.GAME_CONFIG = {
   // Pas d'obstacle en hauteur avant cette distance (px) : un début de partie tranquille
   highFlyersFrom: 2500,
   // Hauteur (px au-dessus du sol) des plateformes surélevées : on y monte en un saut simple
-  // (pieds à 146 px en gardant la touche, 70 px sur un tap très bref), et on passe dessous en courant
-  raisedPlatformHeight: 100,
+  // (pieds à 146 px en gardant la touche, ~90 px sur un tap rapide + coup de pouce), et on passe dessous en courant
+  raisedPlatformHeight: 120,
   // Coup de pouce : un saut dont les pieds arrivent jusqu'à X px sous le bord d'une plateforme y monte quand même
   ledgeAssist: 34,
   // Taille d'affichage du personnage
@@ -340,7 +349,7 @@ window.GAME_CONFIG = {
         else h.setColor('#3a3560').setStroke('#5a5488', 3).setAlpha(0.9);
       });
       const left = Math.ceil(this.bonusUntil - this.elapsed);
-      this.bonusText.setText(left > 0 && !this.finished ? `🦄 Triple saut : ${left} s` : '');
+      this.bonusText.setText(left > 0 && !this.finished ? (this.bonusKind === 'invincible' ? `🦄 Invincible : ${left} s` : `🦄 Triple saut : ${left} s`) : '');
       // Avancement : distance parcourue rapportée à la course, ramenée au temps (même échelle que les lieux)
       const { x, w, y } = this.progress;
       const frac = Math.min(1, this.finished ? 1 : this.elapsed / C.raceSeconds);
@@ -403,6 +412,9 @@ window.GAME_CONFIG = {
 
     /** Dans combien de secondes le point du sol placé à x (à l'écran) arrivera sous le joueur. */
     arrivalIn(x) { return timeAt(this.distance + x - C.playerX) - timeAt(this.distance); }
+
+    /** Vitesse du jeu au moment où le point du sol placé à x (à l'écran) arrivera sous le joueur. */
+    speedWhenArriving(x) { return Math.min(C.speedMax, C.speedStart + C.speedGain * timeAt(this.distance + x - C.playerX)); }
 
     /** Phase d'un mouvement (sinus de période 2π·msPerRad ms) pour qu'il soit à l'angle voulu
      *  au moment où l'objet arrive sur le joueur. */
@@ -478,7 +490,7 @@ window.GAME_CONFIG = {
 
     spawnChunk() {
       const level = Math.min(1, (this.speed - C.speedStart) / (C.speedMax - C.speedStart));
-      const R = Phaser.Math.Between;
+      const between = Phaser.Math.Between; // (pas « R » : R est le facteur de netteté HD)
       const worldX = this.distance + (this.edge - C.playerX);
       const stage = this.stageAt(worldX);
 
@@ -501,7 +513,7 @@ window.GAME_CONFIG = {
         lt.body.setSize(40 * R, 44 * R);
         this.addFlyer(stage.flyers[0], gapStart - 60);
         this.edge = gapStart + gap;
-        const w = R(500, 700);
+        const w = between(500, 700);
         this.addPlatform(this.edge, C.groundY, w, true, stage.key);
         this.papillonRow(this.edge + 120, 4);
         this.edge += w;
@@ -509,23 +521,25 @@ window.GAME_CONFIG = {
       }
 
       const nearFinish = C.raceDistance - worldX < 2000;
-      const gap = !nearFinish && Math.random() < 0.25 + level * 0.35 ? R(90, 130 + level * 90) : 0;
+      const gap = !nearFinish && Math.random() < 0.25 + level * 0.35 ? between(90, 130 + level * 90) : 0;
       if (gap > 0 && Math.random() < 0.6) this.papillonArc(this.edge + gap / 2 - 63, 4, 70);
       const x = this.edge + gap;
-      const width = R(500, 900);
+      const secs = (range) => Phaser.Math.FloatBetween(...range);
+      const margin = (px) => Math.max(160, this.speedWhenArriving(px) * C.edgeGapSeconds);
+      const width = Math.round(Math.max(500, this.speedWhenArriving(x) * secs(C.chunkSeconds)));
       this.addPlatform(x, C.groundY, width, true, stage.key);
       this.edge = x + width;
 
       // Licorne rare
       if (this.elapsed >= this.nextUnicornAt) {
-        this.nextUnicornAt = this.elapsed + R(...C.unicornEvery);
+        this.nextUnicornAt = this.elapsed + between(...C.unicornEvery);
         const u = this.addObject(this.pickups, 'licorne', x + width / 2, C.groundY - 170);
         u.setData('kind', 'licorne').setData('phase', Math.random() * 6);
         u.body.setSize(44 * R, 36 * R);
       }
 
-      let cursor = x + 160;
-      while (cursor < x + width - 160) {
+      let cursor = x + margin(x);
+      while (cursor < x + width - margin(cursor)) {
         const r = Math.random();
         // Seuils cumulés : obstacle au sol, volant bas, volant haut, papillons au sol, sinon plateforme
         const tObstacle = 0.3 + level * 0.2;
@@ -558,7 +572,18 @@ window.GAME_CONFIG = {
           this.addPlatform(cursor, C.groundY - C.raisedPlatformHeight, 200, false, stage.key);
           this.papillonRow(cursor + 24, 4, C.groundY - C.raisedPlatformHeight - 32);
         }
-        cursor += R(260, 420) - level * 60;
+        // Écart en secondes, de plus en plus serré à mesure que la vitesse monte
+        const v = this.speedWhenArriving(cursor);
+        const k = Math.min(1, (v - C.speedStart) / (C.speedMax - C.speedStart));
+        const { start: g0, end: g1 } = C.obstacleGapSeconds;
+        const step = v * secs([g0[0] + (g1[0] - g0[0]) * k, g0[1] + (g1[1] - g0[1]) * k]);
+        // Papillons dans l'espace libre entre deux obstacles : une rangée au sol ou un petit arc
+        if (step >= 400 && Math.random() < 0.75) {
+          const mid = cursor + step / 2;
+          if (Math.random() < 0.5) this.papillonRow(mid - 66, 3);
+          else this.papillonArc(mid - 84, 5, 60);
+        }
+        cursor += step;
       }
     }
 
@@ -570,7 +595,11 @@ window.GAME_CONFIG = {
     }
 
     get hasBonus() { return this.elapsed < this.bonusUntil; }
-    get maxJumps() { return this.hasBonus ? 3 : 2; }
+    /** Bonus licorne du personnage : 'triple' (triple saut) ou 'invincible'. */
+    get bonusKind() { return (C.unicornBonus && C.unicornBonus[this.char]) || 'triple'; }
+    get hasTriple() { return this.hasBonus && this.bonusKind === 'triple'; }
+    get hasShield() { return this.hasBonus && this.bonusKind === 'invincible'; }
+    get maxJumps() { return this.hasTriple ? 3 : 2; }
 
     /** Petite gerbe de papillons sous le joueur (double et triple saut pendant le bonus). */
     burst() {
@@ -602,7 +631,7 @@ window.GAME_CONFIG = {
         // Tombé d'un bord sans sauter : le saut « depuis le sol » est perdu
         this.jumpsLeft -= this.groundReady ? 2 : 1;
         this.jumpsLeft = Math.max(0, this.jumpsLeft);
-        if (this.hasBonus) this.burst();
+        if (this.hasTriple) this.burst();
       } else {
         return;
       }
@@ -638,6 +667,11 @@ window.GAME_CONFIG = {
         this.popText(x, y, `+${C.points.licorne}`, T.colors.pink, 32);
         const hadBonus = this.hasBonus;
         this.bonusUntil = this.elapsed + C.unicornBonusSeconds;
+        if (this.bonusKind === 'invincible') {
+          if (!hadBonus) this.showBanner('Invincible !');
+          this.softFlash(0xffe696);
+          return this.updateHud();
+        }
         if (!hadBonus) {
           this.jumpsLeft = Math.min(3, this.jumpsLeft + 1); // utilisable tout de suite, même en l'air
           this.showBanner('Triple saut !');
@@ -775,6 +809,13 @@ window.GAME_CONFIG = {
 
     hit(obstacle) {
       if (this.time.now < this.invincibleUntil || this.over) return;
+      // Bonus licorne d'Aurore : invincible, l'obstacle est renversé sans perdre de cœur
+      if (this.hasShield) {
+        if (obstacle.getData('knocked')) return;
+        obstacle.setData('knocked', true).body.enable = false;
+        this.tweens.add({ targets: obstacle, y: obstacle.y - 120, angle: 540, alpha: 0, duration: 600, ease: 'Cubic.easeOut', onComplete: () => obstacle.destroy() });
+        return;
+      }
       obstacle.destroy();
       this.lives -= 1;
       this.cameras.main.shake(140, 0.004); // secousse légère
@@ -883,16 +924,23 @@ window.GAME_CONFIG = {
       if (this.hasBonus) {
         if (time - this.trailAt > 45) {
           this.trailAt = time;
-          const colors = [0xff5c8a, 0xffd166, 0x7fd1ff, 0xb48cff, 0x8ef0a0];
+          const colors = this.hasShield ? [0xffd166, 0xfff1b8, 0xffb800] : [0xff5c8a, 0xffd166, 0x7fd1ff, 0xb48cff, 0x8ef0a0];
           const dot = this.add.circle(this.player.x - 14, this.player.y + Phaser.Math.Between(-20, 20), 5,
             colors[Math.floor(time / 45) % colors.length], 0.9).setDepth(9);
           this.tweens.add({ targets: dot, x: dot.x - 90, alpha: 0, scale: 0.3, duration: 450, onComplete: () => dot.destroy() });
         }
         const ending = this.bonusUntil - this.elapsed < 2;
-        this.player.setTint(ending && Math.floor(time / 320) % 2 ? 0xffffff : 0xffd6ec); // fin du bonus : clignotement lent
+        const tint = this.hasShield ? 0xffeeb0 : 0xffd6ec; // doré : invincible ; rose : triple saut
+        this.player.setTint(ending && Math.floor(time / 320) % 2 ? 0xffffff : tint); // fin du bonus : clignotement lent
+        // Invincible : halo doré qui pulse autour du personnage
+        if (this.hasShield) {
+          if (!this.halo) this.halo = this.add.ellipse(0, 0, 70, 100, 0xffd166, 0.3).setDepth(9);
+          this.halo.setPosition(this.player.x, this.player.y + 2).setAlpha((ending && Math.floor(time / 320) % 2 ? 0.1 : 0.3) + 0.1 * Math.sin(time / 90));
+        }
       } else if (this.player.tintTopLeft !== 0xffffff && !this.over) {
         this.player.clearTint();
       }
+      if (!this.hasShield && this.halo) { this.halo.destroy(); this.halo = null; }
 
       // Joueur : position fixe, animation de course
       const body = this.player.body;

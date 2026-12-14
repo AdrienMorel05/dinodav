@@ -79,7 +79,10 @@
       b.type = 'button';
       b.className = 'perso' + (id === selectedCharacter() ? ' selected' : '');
       b.setAttribute('aria-pressed', String(id === selectedCharacter()));
-      b.innerHTML = '<img alt=""><strong></strong>';
+      b.innerHTML = '<img alt=""><strong></strong><small class="perso-bonus"></small>';
+      // Bonus licorne propre au personnage
+      const kind = window.GAME_CONFIG.unicornBonus?.[id] || 'triple';
+      b.querySelector('small').textContent = kind === 'invincible' ? '🦄 Invincible' : '🦄 Triple saut';
       b.querySelector('img').src = window.ART.assets[id + '-run-0'].uri;
       b.querySelector('img').dataset.id = id; // motion.js le fait courir quand il est sélectionné
       b.querySelector('strong').textContent = look.name;

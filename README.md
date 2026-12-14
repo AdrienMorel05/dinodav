@@ -8,7 +8,7 @@ jusqu'à la ligne d'arrivée, avec une barre de progression en haut de l'écran.
 | Objet | Points |
 |---|---|
 | Papillon rose (logo Davidson), partout sur le parcours | 100 |
-| Licorne rose, rare (une toutes les 22 à 35 s) : donne aussi le **triple saut pendant 5 s** | 500 |
+| Licorne rose, rare (une toutes les 22 à 35 s) : donne aussi un bonus de 5 s, **triple saut** pour Nicolas, **invincibilité** pour Aurore (les trous restent mortels) | 500 |
 | Lettre D (bureaux), A (Lille), V (stade) : une par lieu, au-dessus d'un grand trou, double saut parfait obligatoire | 1 000 |
 | Les trois lettres dans la même partie : « DAV complet » + animation | +3 |
 | Distance (s'arrête à la ligne d'arrivée : 5 004 pts pour une course complète) | 1 pt tous les 10 px |
@@ -21,11 +21,11 @@ et refuse les parties incohérentes. Si tu changes le barème, modifie-le **à d
 - `public/theme.js` : nom du concours, lot, couleurs (charte Davidson SI Nord, mêmes valeurs que DrawVidson).
 - `public/art.js` : tous les visuels en SVG (personnages, papillon, licorne, lettres, obstacles, décors).
   Les apparences de Nicolas et Aurore sont dans `LOOKS` (dessinées d'après leurs photos, avec leur accord).
-- `public/game.js` → `GAME_CONFIG` : vitesse, vies, points, fréquence des licornes, durée du bonus triple saut (`unicornBonusSeconds`),
+- `public/game.js` → `GAME_CONFIG` : vitesse, vies, points, fréquence des licornes, durée et type du bonus licorne par personnage (`unicornBonusSeconds`, `unicornBonus`),
   hauteur des lettres (`letterHeight` : plus c'est haut, plus c'est dur), obstacles de chaque lieu,
   fond adouci (`backgroundDim`), muret sous le décor proche (`backWall`), hauteur des plateformes surélevées et coup de pouce pour y monter (`raisedPlatformHeight`, `ledgeAssist`), vitesse du décor (`parallax`), netteté (`hd` : le jeu est dessiné 2 fois plus grand),
   durée de chaque décor (`stages[].seconds` : reporter le total dans `raceSeconds` de `server.js`),
-  zones de collision (`playerHitbox`, `hitbox`).
+  zones de collision (`playerHitbox`, `hitbox`), espacement du parcours en secondes (`obstacleGapSeconds`, `edgeGapSeconds`, `chunkSeconds`).
 - Remplacer un dessin par une image : `GAME_CONFIG.images`, avec la clé du visuel dans `art.js`.
 
 ## Connexion Discord

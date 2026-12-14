@@ -112,6 +112,7 @@ h1 { font-weight: 800; }
 .perso img { height: 110px; width: auto; }
 .perso strong { font-size: 18px; }
 .perso span { font-size: 13px; color: var(--muted); }
+.perso .perso-bonus { font-size: 12px; font-weight: 700; color: var(--accent); }
 .perso:hover { transform: translateY(-2px); }
 .perso.selected { border-color: var(--accent); box-shadow: 0 0 0 4px #e25d9b33; }
 .points { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 8px; text-align: left; }
