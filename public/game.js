@@ -33,10 +33,13 @@ window.GAME_CONFIG = {
   letterHeight: 285,
   letterSwing: 36,
   // Hauteur (px au-dessus du sol) des obstacles hauts : au-dessus d'un saut simple, dans un double saut
-  // (bas de l'obstacle ; le haut du joueur monte à ~212 px en saut simple)
+  // (bas de l'obstacle ; le haut du joueur monte à 218 px en saut simple)
   highFlyerHeight: [228, 248],
   // Pas d'obstacle en hauteur avant cette distance (px) : un début de partie tranquille
   highFlyersFrom: 2500,
+  // Hauteur (px au-dessus du sol) des plateformes surélevées : au-dessus d'un saut simple
+  // (les pieds montent à 146 px), il faut un double saut
+  raisedPlatformHeight: 155,
   // Taille d'affichage du personnage
   playerScale: 1.3,
   // Zone de collision du joueur (px dans le jeu) : le corps, de la tête aux pieds, sans les mains qui dépassent
@@ -78,6 +81,12 @@ window.GAME_CONFIG = {
     const tMax = (C.speedMax - C.speedStart) / C.speedGain;
     const a = Math.min(t, tMax);
     return C.speedStart * a + (C.speedGain * a * a) / 2 + C.speedMax * Math.max(0, t - tMax);
+  };
+  /** Inverse de distanceAt : temps de course (s) pour parcourir d px. */
+  const timeAt = (d) => {
+    let lo = 0, hi = 1000;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (distanceAt(m) < d) lo = m; else hi = m; }
+    return hi;
   };
   // Début et fin de chaque décor (px), zone de sa lettre, et ligne d'arrivée
   let secs = 0;
@@ -388,8 +397,17 @@ window.GAME_CONFIG = {
       return o;
     }
 
+    /** Dans combien de secondes le point du sol placé à x (à l'écran) arrivera sous le joueur. */
+    arrivalIn(x) { return timeAt(this.distance + x - C.playerX) - timeAt(this.distance); }
+
+    /** Phase d'un mouvement (sinus de période 2π·msPerRad ms) pour qu'il soit à l'angle voulu
+     *  au moment où l'objet arrive sur le joueur. */
+    phaseAtArrival(angle, x, msPerRad) { return angle - ((this.elapsed + this.arrivalIn(x)) * 1000) / msPerRad; }
+
     addGroundObstacle(key, x) {
       const h = this.texH(key);
+      // Le ballon roule plus vite que le sol : on le place plus loin pour qu'il arrive à sa place prévue
+      if (key === 'ballon') x += 90 * this.arrivalIn(x);
       // Ombre portée : pose l'obstacle sur le sol et le détache du décor
       const shadow = this.add.ellipse(x, C.groundY + 1, this.texW(key) * 0.95, 9, 0x000000, 0.32);
       this.shadows.add(shadow);
@@ -404,11 +422,15 @@ window.GAME_CONFIG = {
     addFlyer(key, x) {
       const f = this.addObject(this.obstacles, key, x, C.groundY - 100);
       f.body.setSize(f.width * C.hitbox.flyer, f.height * C.hitbox.flyer);
-      f.setData('wave', Math.random() * Math.PI * 2);
-      if (key === 'ballon-air') f.setData('bounce', true);
+      // Arrive sur le joueur dans une position lisible : tout en haut (on passe dessous) ou tout en bas (on saute)
+      const up = Math.random() < 0.5;
+      f.setData('wave', this.phaseAtArrival(up ? -Math.PI / 2 : Math.PI / 2, x, 300));
+      if (key === 'ballon-air') f.setData('bounce', true).setData('wave', this.phaseAtArrival(up ? Math.PI / 2 : 0, x, 380));
       if (key === 'nerf') {
-        // Balles de Nerf : rapides, en ligne droite, basses (à sauter) ou hautes (piège si on saute)
+        // Balles de Nerf : rapides, en ligne droite, basses (à sauter) ou hautes (piège si on saute).
+        // Plus rapides que le sol : placées plus loin pour arriver à leur place prévue dans le parcours
         f.setData('wave', undefined).setData('extra', 220);
+        f.x = x + 220 * this.arrivalIn(x);
         f.y = C.groundY - (Math.random() < 0.6 ? 26 : 96);
       }
       if (key === 'biere' || key === 'welsh') {
@@ -428,8 +450,8 @@ window.GAME_CONFIG = {
       // Le bas de l'obstacle (balancement compris) reste au-dessus de la hauteur choisie
       const y = C.groundY - Phaser.Math.Between(...C.highFlyerHeight) - f.body.height / 2 - amp; // demi-hauteur de la zone de collision (déjà en px du jeu)
       f.y = y;
-      f.setData('bounce', false).setData('baseY', y).setData('amp', amp);
-      if (key === 'avion') f.setData('extra', 120); // plane un peu plus vite que le décor
+      f.setData('bounce', false).setData('baseY', y).setData('amp', amp).setData('wave', Math.random() * Math.PI * 2);
+      if (key === 'avion') { f.setData('extra', 120); f.x = x + 120 * this.arrivalIn(x); } // plane plus vite que le décor : placé plus loin
       return f;
     }
 
@@ -529,8 +551,8 @@ window.GAME_CONFIG = {
           this.papillonRow(cursor, 4);
         } else {
           this.lastRaisedAt = at;
-          this.addPlatform(cursor, C.groundY - 140, 200, false, stage.key);
-          this.papillonRow(cursor + 24, 4, C.groundY - 172);
+          this.addPlatform(cursor, C.groundY - C.raisedPlatformHeight, 200, false, stage.key);
+          this.papillonRow(cursor + 24, 4, C.groundY - C.raisedPlatformHeight - 32);
         }
         cursor += R(260, 420) - level * 60;
       }
@@ -695,8 +717,56 @@ window.GAME_CONFIG = {
           angle: Phaser.Math.Between(-180, 180), alpha: 0, duration: Phaser.Math.Between(900, 1500), ease: 'Cubic.easeOut', onComplete: () => b.destroy(),
         });
       }
+      this.confettiRain(110);
+      // Mini feu d'artifice au-dessus du stade
+      [[220, 200, 0xff5c8a, 150], [760, 190, 0xffd166, 450], [480, 250, 0x7fd1ff, 800], [840, 260, 0xb48cff, 1100], [330, 270, 0x8ef0a0, 1400]]
+        .forEach(([x, y, color, delay]) => this.firework(x, y, color, delay));
       this.updateHud();
-      this.time.delayedCall(2000, () => this.gameOver());
+      this.time.delayedCall(2600, () => this.gameOver());
+    }
+
+    /** Pluie de confettis aux couleurs Davidson, sur toute la largeur de l'écran. */
+    confettiRain(count) {
+      const colors = [0xb62181, 0xe25d9b, 0xf29bc4, 0x4b2a7b, 0xffffff, 0xffd166];
+      for (let i = 0; i < count; i++) {
+        const x = Phaser.Math.Between(0, C.width);
+        const c = this.add.rectangle(x, Phaser.Math.Between(-60, -10), Phaser.Math.Between(5, 9), Phaser.Math.Between(9, 14),
+          colors[i % colors.length]).setDepth(38).setAngle(Phaser.Math.Between(0, 180));
+        this.tweens.add({
+          targets: c, y: C.groundY + Phaser.Math.Between(-10, 40), x: x + Phaser.Math.Between(-80, 80),
+          angle: c.angle + Phaser.Math.Between(-540, 540), scaleX: { from: 1, to: 0.3, yoyo: true, repeat: -1, duration: 180 },
+          duration: Phaser.Math.Between(1500, 2500), delay: Phaser.Math.Between(0, 600), ease: 'Sine.easeIn',
+          onComplete: () => c.destroy(),
+        });
+      }
+    }
+
+    /** Une fusée monte depuis la pelouse et éclate en étoile à (x, y). */
+    firework(x, y, color, delay) {
+      this.time.delayedCall(delay, () => {
+        const rocket = this.add.circle(x, C.groundY - 10, 4, 0xfff6d5).setDepth(37);
+        this.tweens.add({
+          targets: rocket, y, duration: 420, ease: 'Cubic.easeOut',
+          onUpdate: () => {
+            const spark = this.add.circle(rocket.x, rocket.y, 2, 0xffd166, 0.8).setDepth(36);
+            this.tweens.add({ targets: spark, alpha: 0, scale: 0.2, duration: 260, onComplete: () => spark.destroy() });
+          },
+          onComplete: () => {
+            rocket.destroy();
+            const flash = this.add.circle(x, y, 10, 0xffffff, 0.85).setDepth(37);
+            this.tweens.add({ targets: flash, scale: 2, alpha: 0, duration: 180, onComplete: () => flash.destroy() });
+            const n = 36;
+            for (let i = 0; i < n; i++) {
+              const a = (i / n) * Math.PI * 2, r = i % 2 ? Phaser.Math.Between(95, 130) : Phaser.Math.Between(50, 75); // deux couronnes
+              const p = this.add.circle(x, y, 4.5, i % 3 ? color : 0xffffff).setDepth(37);
+              // L'étoile s'ouvre en restant vive, puis s'éteint en retombant
+              const d = Phaser.Math.Between(900, 1200);
+              this.tweens.add({ targets: p, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r + 35, duration: d, ease: 'Cubic.easeOut' });
+              this.tweens.add({ targets: p, alpha: 0, scale: 0.4, delay: d * 0.45, duration: d * 0.55, onComplete: () => p.destroy() });
+            }
+          },
+        });
+      });
     }
 
     hit(obstacle) {
@@ -781,21 +851,23 @@ window.GAME_CONFIG = {
           if (o.x + o.displayWidth < -200) o.destroy();
         }
       }
+      const gt = this.elapsed * 1000; // horloge de la partie (s'arrête en pause) : phases calculées à la création
       for (const f of this.obstacles.getChildren()) {
         const wave = f.getData('wave');
         if (f.getData('spin')) f.angle += f.getData('spin') * 200 * dt;
         if (wave === undefined) continue;
         if (f.getData('bounce')) {
-          f.y = C.groundY - 18 - Math.abs(Math.sin(time / 380 + wave)) * 130;
+          f.y = C.groundY - 18 - Math.abs(Math.sin(gt / 380 + wave)) * 130;
           f.angle -= this.speed * dt * 2;
         } else {
-          f.y = (f.getData('baseY') ?? C.groundY - 100) + Math.sin(time / 300 + wave) * (f.getData('amp') ?? 34);
+          f.y = (f.getData('baseY') ?? C.groundY - 100) + Math.sin(gt / 300 + wave) * (f.getData('amp') ?? 34);
         }
       }
       for (const p of this.pickups.getChildren()) {
         const ph = p.getData('phase');
         const kind = p.getData('kind');
-        if (kind === 'papillon') p.scaleX = (0.35 + 0.65 * Math.abs(Math.cos(time / 110 + ph))) * S;
+        // Papillons immobiles (le battement d'ailes compliquait la lecture du parcours)
+        if (kind === 'papillon') continue;
         else if (kind === 'licorne') p.y = C.groundY - 170 + Math.sin(time / 260 + ph) * 55;
         else if (kind === 'lettre') {
           p.y = C.groundY - C.letterHeight + Math.sin(time / 230 + ph) * C.letterSwing;
@@ -827,6 +899,10 @@ window.GAME_CONFIG = {
         this.player.x = C.playerX;
       }
       body.setVelocityX(0);
+      // Saut identique sur tous les écrans : la physique avance par images (v += g·dt puis y += v·dt),
+      // ce qui fait descendre le joueur de g·dt²/2 de trop à chaque image, d'autant plus que l'écran est lent
+      // (saut simple : 139 px à 60 Hz, 143 px à 144 Hz). On corrige pour suivre la vraie trajectoire (146 px).
+      if (this.platformContactAt !== this.time.now && body.velocity.y < 1300) this.player.y -= 0.5 * C.gravity * dt * dt;
       const grounded = this.isGrounded();
       if (grounded) {
         this.lastGroundedAt = time;

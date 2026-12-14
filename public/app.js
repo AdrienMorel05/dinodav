@@ -247,6 +247,8 @@
     ].join(' · ');
     $('#end-dav').hidden = !result.davComplete;
     $('#champion').hidden = true;
+    let saved = null;
+    $('#end-board').innerHTML = '';
     $('#end-rank').textContent = 'Enregistrement du score…';
     $('#end-rank').className = 'muted';
     try {
@@ -261,10 +263,36 @@
         : `Score enregistré. Ton record : ${d.best.toLocaleString('fr-FR')} pts, ${place}.`;
       $('#end-rank').className = 'accent';
       if (d.tookFirst) celebrate();
+      saved = d;
+      if (me) me.best = d.best; // pour surligner sa ligne dans le classement
     } catch (e) {
       $('#end-rank').textContent = e.message;
       $('#end-rank').className = 'error';
     }
+    loadEndBoard(saved);
+  }
+
+  /** Classement affiché directement sur l'écran de fin : les 10 premiers, et sa propre ligne
+   *  en dessous si on est plus loin. */
+  async function loadEndBoard(mine) {
+    const ol = $('#end-board');
+    ol.innerHTML = '';
+    try {
+      const d = await api('GET', '/api/leaderboard?page=1');
+      renderBoard(ol, d.entries.slice(0, 10));
+      if (mine && me && mine.rank > 10) {
+        const gap = document.createElement('li');
+        gap.className = 'gap';
+        gap.textContent = '…';
+        const li = document.createElement('li');
+        li.className = 'me';
+        li.innerHTML = '<span class="rank"></span><span class="name"></span><span class="pts"></span>';
+        li.querySelector('.rank').textContent = `${mine.rank}.`;
+        li.querySelector('.name').append(avatarImg(me.avatar, 'avatar small'), document.createTextNode(me.name));
+        li.querySelector('.pts').textContent = `${mine.best.toLocaleString('fr-FR')} pts`;
+        ol.append(gap, li);
+      }
+    } catch { ol.innerHTML = '<li class="empty">Classement indisponible.</li>'; }
   }
 
   // ----- Célébration : le joueur vient de passer 1er -----

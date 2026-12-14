@@ -361,3 +361,10 @@ html.mobile .overlay kbd { display: none; }
 
 /* Un élément masqué reste masqué même si une classe lui donne un display */
 [hidden] { display: none !important; }
+
+/* Écran de fin : classement affiché directement sous les boutons */
+#end .end-board-title { margin: 32px 0 8px; }
+#end .board li { padding: 8px 12px; font-size: 15px; }
+#end .board li:first-child .rank { color: #ffd166; }
+#end .board li.gap { justify-content: center; color: var(--muted); padding: 2px; border-bottom: 0; }
+#end .see-all { margin-top: 10px; }
