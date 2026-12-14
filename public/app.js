@@ -54,7 +54,8 @@
         box.appendChild(a);
       }
       const out = document.createElement('a');
-      out.href = '/auth/logout'; out.textContent = 'Déconnexion';
+      out.href = '/auth/logout'; out.className = 'logout'; out.title = 'Déconnexion';
+      out.innerHTML = '<span class="lbl">Déconnexion</span><span class="ico" aria-hidden="true">⏻</span>';
       box.appendChild(out);
     }
     $('#hello-name').textContent = me ? me.name : '';
@@ -94,6 +95,7 @@
     document.body.dataset.screen = id;
     if (id === 'home') window.Motion?.replayEntrance($('#home'));
     if (id !== 'play-screen' && game) { game.destroy(true); game = null; }
+    if (id !== 'play-screen') exitLandscape();
     if (id === 'home') { loadTop5(); loadMe(); }
     if (id === 'board') loadBoard(boardPage);
   }
@@ -152,6 +154,7 @@
       return show('home');
     }
     btns.forEach((b) => (b.disabled = false));
+    enterLandscape();
     show('play-screen');
     $('#pause').hidden = true;
     window.GAME_CONFIG.character = selectedCharacter();
@@ -163,6 +166,28 @@
   $('#replay').addEventListener('click', startGame);
 
   const scene = () => game?.scene.getScene('run');
+
+  // ----- Mobile / tablette : plein écran en paysage -----
+  // Android : plein écran + verrouillage paysage. iPhone/iPad (pas de verrouillage possible) :
+  // en portrait, le CSS pivote la page du jeu de 90° pour qu'elle remplisse l'écran.
+  const isTouch = matchMedia('(pointer: coarse) and (hover: none)').matches;
+  async function enterLandscape() {
+    if (!isTouch) return;
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      await screen.orientation?.lock?.('landscape');
+    } catch { /* non supporté (iOS) : la rotation CSS prend le relais */ }
+  }
+  function exitLandscape() {
+    try { screen.orientation?.unlock?.(); } catch { /* rien */ }
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+
+  // Toucher n'importe où sur l'écran de jeu (y compris hors du canevas) fait sauter
+  const playScreen = $('#play-screen');
+  const outsideCanvas = (e) => !e.target.closest('canvas, button, .overlay');
+  playScreen.addEventListener('pointerdown', (e) => { if (outsideCanvas(e)) { e.preventDefault(); scene()?.pressJump(); } });
+  playScreen.addEventListener('pointerup', (e) => { if (outsideCanvas(e)) scene()?.releaseJump(); });
   $('#pause-btn').addEventListener('click', (e) => { e.currentTarget.blur(); scene()?.togglePause(); });
   $('#resume').addEventListener('click', () => scene()?.togglePause());
 

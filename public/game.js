@@ -605,10 +605,27 @@ window.GAME_CONFIG = {
       height: C.height,
       backgroundColor: T.colors.dark,
       physics: { default: 'arcade', arcade: { debug: false } },
-      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.NO_CENTER }, // centrage en CSS (#game en flex)
       callbacks: { preBoot: (g) => g.registry.set('art', art) },
       scene: RunnerScene,
     });
+    // Sur mobile en portrait, la page du jeu est pivotée de 90° en CSS : getBoundingClientRect
+    // renverrait la taille pivotée. On mesure donc la taille « à plat » du conteneur.
+    const scale = game.scale;
+    scale.getParentBounds = function () {
+      if (!this.parent) return false;
+      const w = this.parent.clientWidth, h = this.parent.clientHeight;
+      if (this.parentSize.width !== w || this.parentSize.height !== h) { this.parentSize.setSize(w, h); return true; }
+      return false;
+    };
+    // Recalcule la taille maintenant, puis à chaque rotation de l'appareil
+    const refit = () => { if (scale.parent) { scale.getParentBounds(); scale.refresh(); } };
+    if (game.isBooted) refit(); else game.events.once('ready', refit);
+    requestAnimationFrame(refit);
+    const onRotate = () => setTimeout(refit, 150);
+    addEventListener('orientationchange', onRotate);
+    addEventListener('resize', onRotate);
+    game.events.once('destroy', () => { removeEventListener('orientationchange', onRotate); removeEventListener('resize', onRotate); });
     return game;
   };
 })();

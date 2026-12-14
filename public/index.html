@@ -48,7 +48,8 @@
           <li><img data-art="lettre-D" alt="" class="ico-wave"><img data-art="lettre-A" alt="" class="ico-wave"><img data-art="lettre-V" alt="" class="ico-wave"> Une lettre par lieu <b>1&nbsp;000</b></li>
           <li>DAV complet (les 3 lettres) <b>+3</b></li>
         </ul>
-        <p class="controls"><kbd>Espace</kbd> <kbd>↑</kbd> ou tap pour sauter, deux fois pour un double saut · <kbd>P</kbd> pause · <kbd>R</kbd> rejouer · 3 vies</p>
+        <p class="controls kbd-only"><kbd>Espace</kbd> <kbd>↑</kbd> ou clic pour sauter, deux fois pour un double saut · <kbd>P</kbd> pause · <kbd>R</kbd> rejouer · 3 vies</p>
+        <p class="controls touch-only">Touche l'écran n'importe où pour sauter, deux fois pour un double saut · 3 vies · joue en paysage 📱↻</p>
       </div>
       <div class="card">
         <h2>Top 5</h2>
@@ -62,8 +63,8 @@
   <section id="play-screen" class="screen">
     <div id="game"></div>
     <div class="game-controls">
-      <button class="btn small ghost" id="pause-btn">Pause</button>
-      <button class="btn small ghost" id="restart-btn" title="Touche R">Rejouer</button>
+      <button class="btn small ghost" id="pause-btn" aria-label="Pause"><span class="ico" aria-hidden="true">❚❚</span><span class="lbl">Pause</span></button>
+      <button class="btn small ghost" id="restart-btn" title="Touche R" aria-label="Rejouer"><span class="ico" aria-hidden="true">↻</span><span class="lbl">Rejouer</span></button>
     </div>
     <div class="overlay" id="pause" hidden>
       <p>Pause</p>
