@@ -19,13 +19,14 @@ et refuse les parties incohérentes. Si tu changes le barème, modifie-le **à d
 
 ## Personnaliser
 - `public/theme.js` : nom du concours, lot, couleurs (charte Davidson SI Nord, mêmes valeurs que DrawVidson).
-- `public/art.js` : tous les visuels en SVG (personnages, papillon, licorne, lettres, obstacles, décors).
+- `public/art.js` : tous les visuels en SVG (papillon, licorne, lettres, obstacles, décors, couleurs des personnages).
+- `public/profil.js` : Nicolas et Aurore de profil (foulée en 4 images, sprint, saut), dessinés avec les couleurs de `art.js`.
   Les apparences de Nicolas et Aurore sont dans `LOOKS` (dessinées d'après leurs photos, avec leur accord).
 - `public/game.js` → `GAME_CONFIG` : vitesse, vies, points, fréquence des licornes, durée et type du bonus licorne par personnage (`unicornBonusSeconds`, `unicornBonus`),
   hauteur des lettres (`letterHeight` : plus c'est haut, plus c'est dur), obstacles de chaque lieu,
   fond adouci (`backgroundDim`), muret sous le décor proche (`backWall`), hauteur des plateformes surélevées et coup de pouce pour y monter (`raisedPlatformHeight`, `ledgeAssist`), vitesse du décor (`parallax`), netteté (`hd` : le jeu est dessiné 2 fois plus grand),
   durée de chaque décor (`stages[].seconds` : reporter le total dans `raceSeconds` de `server.js`),
-  zones de collision (`playerHitbox`, `hitbox`), espacement du parcours en secondes (`obstacleGapSeconds`, `edgeGapSeconds`, `chunkSeconds`).
+  zones de collision (`playerHitbox`, `hitbox`), flou du décor (`backgroundBlur`).
 - Remplacer un dessin par une image : `GAME_CONFIG.images`, avec la clé du visuel dans `art.js`.
 
 ## Connexion Discord
@@ -69,7 +70,7 @@ DEV_LOGIN=true node server.js
 ## Structure
 - `server.js` : serveur, connexion Discord, API (parties, scores, classement). Données dans `data/db.json`.
 - `public/theme.js` : nom, lot, couleurs.
-- `public/art.js` : visuels SVG.
+- `public/art.js` : visuels SVG ; `public/profil.js` : personnages de profil.
 - `public/game.js` : le jeu (3 lieux : bureaux de Dav, rues de Lille, stade Pierre-Mauroy).
 - `public/assets/` : logo papillon et police Figtree (licence libre OFL).
 - `public/assets/brand/` : logo Dav Rush (`logo-dav-rush*.svg`, versions empilée/horizontale, fond sombre/clair),

@@ -25,13 +25,6 @@ window.GAME_CONFIG = {
 
   // Une licorne toutes les X à Y secondes de jeu
   unicornEvery: [22, 35],
-  // Espacement du parcours en TEMPS (comme le dinosaure de Chrome) : plus ça va vite, plus les obstacles
-  // sont loin en pixels, pour toujours avoir la place de retomber et de choisir son saut.
-  // Écart entre deux obstacles (s) : se resserre au fil de la course, de « start » (début) à « end » (vitesse max).
-  // Puis marge avant/après un trou (s), longueur d'un morceau de sol entre deux trous (s)
-  obstacleGapSeconds: { start: [1.0, 1.4], end: [0.65, 1.0] },
-  edgeGapSeconds: 0.5,
-  chunkSeconds: [1.6, 2.6],
   // Bonus licorne pendant X secondes, selon le personnage : triple saut ou invincibilité
   // (invincible : les obstacles ne font plus perdre de cœur ; les trous restent mortels)
   unicornBonusSeconds: 5,
@@ -64,6 +57,9 @@ window.GAME_CONFIG = {
   // Décor de fond adouci : saturation (-1 = noir et blanc) et luminosité (1 = inchangée)
   // (le décor proche, juste derrière le joueur, un peu plus sombre encore)
   backgroundDim: { saturate: -0.5, brightness: 0.65, nearBrightness: 0.55 },
+  // Flou du décor en px (0 = net) : l'œil reste sur le premier plan (joueur, papillons, obstacles).
+  // Appliqué une seule fois aux images au chargement : aucun coût pendant la partie.
+  backgroundBlur: { far: 1.5, near: 1.2 },
   // Muret entre le sol et le décor proche : hauteur (px) et couleur pour chaque lieu
   backWall: { height: 16, colors: { bureau: 0x3a3450, ville: 0x3d2f4a, stade: 0x1d1a33 } },
   // Vitesse de défilement du décor lointain et du décor proche (par rapport au sol)
@@ -136,7 +132,16 @@ window.GAME_CONFIG = {
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(a.w * R);
         canvas.height = Math.round(a.h * R);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const ctx = canvas.getContext('2d');
+        // Décor flouté une fois pour toutes. Ces images se répètent à l'horizontale : on les dessine
+        // aussi à gauche et à droite pour que le flou se raccorde sans couture.
+        const blur = (C.backgroundBlur || {})[key.split('-')[0]] || 0;
+        if (blur > 0 && /^(far|near)-/.test(key) && 'filter' in ctx) {
+          ctx.filter = `blur(${blur * R}px)`;
+          for (const dx of [-canvas.width, 0, canvas.width]) ctx.drawImage(img, dx, 0, canvas.width, canvas.height);
+        } else {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        }
         resolve([key, canvas]);
       };
       img.onerror = () => { console.warn('Visuel introuvable :', key); resolve([key, null]); };
@@ -524,9 +529,7 @@ window.GAME_CONFIG = {
       const gap = !nearFinish && Math.random() < 0.25 + level * 0.35 ? between(90, 130 + level * 90) : 0;
       if (gap > 0 && Math.random() < 0.6) this.papillonArc(this.edge + gap / 2 - 63, 4, 70);
       const x = this.edge + gap;
-      const secs = (range) => Phaser.Math.FloatBetween(...range);
-      const margin = (px) => Math.max(160, this.speedWhenArriving(px) * C.edgeGapSeconds);
-      const width = Math.round(Math.max(500, this.speedWhenArriving(x) * secs(C.chunkSeconds)));
+      const width = between(500, 900);
       this.addPlatform(x, C.groundY, width, true, stage.key);
       this.edge = x + width;
 
@@ -538,8 +541,8 @@ window.GAME_CONFIG = {
         u.body.setSize(44 * R, 36 * R);
       }
 
-      let cursor = x + margin(x);
-      while (cursor < x + width - margin(cursor)) {
+      let cursor = x + 160;
+      while (cursor < x + width - 160) {
         const r = Math.random();
         // Seuils cumulés : obstacle au sol, volant bas, volant haut, papillons au sol, sinon plateforme
         const tObstacle = 0.3 + level * 0.2;
@@ -572,11 +575,8 @@ window.GAME_CONFIG = {
           this.addPlatform(cursor, C.groundY - C.raisedPlatformHeight, 200, false, stage.key);
           this.papillonRow(cursor + 24, 4, C.groundY - C.raisedPlatformHeight - 32);
         }
-        // Écart en secondes, de plus en plus serré à mesure que la vitesse monte
-        const v = this.speedWhenArriving(cursor);
-        const k = Math.min(1, (v - C.speedStart) / (C.speedMax - C.speedStart));
-        const { start: g0, end: g1 } = C.obstacleGapSeconds;
-        const step = v * secs([g0[0] + (g1[0] - g0[0]) * k, g0[1] + (g1[1] - g0[1]) * k]);
+        // Écart entre deux emplacements (px), un peu plus serré à mesure que la vitesse monte
+        const step = between(260, 420) - level * 60;
         // Papillons dans l'espace libre entre deux obstacles : une rangée au sol ou un petit arc
         if (step >= 400 && Math.random() < 0.75) {
           const mid = cursor + step / 2;
@@ -975,11 +975,13 @@ window.GAME_CONFIG = {
         this.jumpsLeft = this.maxJumps;
         this.groundReady = true;
         if (time - this.jumpBufferedAt < 120) this.tryJump();
-        if (time - this.runFrameAt > 36000 / Math.max(this.speed, this.finishRun * 2 || 0)) {
+        if (time - this.runFrameAt > 24000 / Math.max(this.speed, this.finishRun * 2 || 0)) {
           this.runFrameAt = time;
           // Au stade, ça va vite : course de sprint, buste penché et bras en arrière (après l'arrivée : course normale)
           const gait = this.stage.key === 'stade' && !this.finished ? 'dash' : 'run';
-          this.player.setTexture(this.player.texture.key.endsWith(`${gait}-0`) ? `${this.char}-${gait}-1` : `${this.char}-${gait}-0`);
+          // Foulée en 4 images (profil.js) : avant, appui, arrière, jambe qui revient
+          this.runFrame = ((this.runFrame ?? -1) + 1) % 4;
+          this.player.setTexture(`${this.char}-${gait}-${this.runFrame}`);
         }
       } else {
         this.player.setTexture(`${this.char}-jump`);
@@ -1013,6 +1015,10 @@ window.GAME_CONFIG = {
       callbacks: { preBoot: (g) => g.registry.set('art', art) },
       scene: RunnerScene,
     });
+    // Image trop longue (navigateur figé un instant) : le jeu ralentit au lieu de faire un pas géant
+    // qui ferait traverser le sol au joueur
+    const step = game.step;
+    game.step = (time, delta) => step.call(game, time, Math.min(delta, 50));
     // Sur mobile en portrait, la page du jeu est pivotée de 90° en CSS : getBoundingClientRect
     // renverrait la taille pivotée. On mesure donc la taille « à plat » du conteneur.
     const scale = game.scale;

@@ -124,8 +124,17 @@
   }
 
   /* ================= Objets à ramasser ================= */
-  const papillon = svg(34, 33, '-12 -12 129 124', `<ellipse cx="52" cy="50" rx="62" ry="60" fill="url(#glow)"/>${butterflyShape('g', 'm')}`,
-    butterflyDefs('g', 'm') + '<radialGradient id="glow"><stop offset=".45" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>');
+  // Papillon à ramasser, façon autocollant pour rester lisible quand ça défile vite :
+  // liseré blanc, contour sombre, aplats nets (pas de halo flou). Ailes tracées en un seul chemin
+  // (demi-disque échancré) pour que le contour suive aussi les échancrures.
+  const WINGS = 'M0,0 A50,50 0 0 1 0,100 L0,90.33 A19,19 0 1 0 0,53.67 Z M105,0 A50,50 0 0 0 105,100 L105,90.33 A19,19 0 1 1 105,53.67 Z';
+  const papillon = svg(36, 35, '-12 -12 129 124', `
+    <path d="${WINGS}" fill="#fff" stroke="#fff" stroke-width="20" stroke-linejoin="round"/>
+    <path d="${WINGS}" fill="${NIGHT}" stroke="${NIGHT}" stroke-width="9" stroke-linejoin="round"/>
+    <path d="${WINGS}" fill="url(#pg)"/>
+    <path d="M14,14 A36,36 0 0 1 30,40" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".85"/>
+    <path d="M91,14 A36,36 0 0 0 75,40" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".85"/>`,
+    `<linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${PINK}"/><stop offset=".55" stop-color="${P}"/><stop offset="1" stop-color="${VIOLET}"/></linearGradient>`);
 
   const licorne = svg(58, 48, '0 0 120 100', `
     <path d="M22,48 q-18,-4 -20,14 q6,-6 12,-2 q-10,8 -4,18 q4,-12 16,-14z" fill="${VIOLET}"/>

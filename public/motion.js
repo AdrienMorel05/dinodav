@@ -32,7 +32,7 @@
   // ----- Personnage sélectionné (ou survolé) qui court sur place -----
   let frame = 0;
   function animateRunners() {
-    frame ^= 1;
+    frame = (frame + 1) % 4; // foulée en 4 images
     document.querySelectorAll('.perso img[data-id]').forEach((img) => {
       const card = img.closest('.perso');
       const running = !reduced.matches && (card.classList.contains('selected') || card.matches(':hover'));
@@ -63,6 +63,6 @@
   }
 
   buildBackground();
-  setInterval(animateRunners, 140);
+  setInterval(animateRunners, 100);
   window.Motion = { countUp, replayEntrance };
 })();
