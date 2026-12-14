@@ -63,7 +63,7 @@ DEV_LOGIN=true node server.js
 | `JWT_SECRET` | clé de signature des sessions (secret, obligatoire en production) |
 | `JWT_EXPIRES_MINUTES` | durée de session (720 par défaut) |
 | `COOKIE_SECURE` | `true` derrière HTTPS |
-| `ENDS_AT` | fin du concours, ex. `2027-01-31T23:59:59+01:00` |
+| `ENDS_AT` | fin du concours (par défaut `2026-12-22T14:00:00+01:00`) : plus de nouvelle partie après, décompte sur l'accueil |
 | `DATA_DIR` | dossier du fichier `db.json` (`/data` dans Kubernetes) |
 | `PORT` | port HTTP (3000) |
 

@@ -39,7 +39,10 @@ const CONFIG = {
   devLogin: env.DEV_LOGIN === 'true' && !PROD,
 
   // Concours
-  endsAt: env.ENDS_AT || '2099-12-31T23:59:59',
+  // Fin du concours (heure de Paris) : plus aucune partie ne démarre après. Une partie commencée avant
+  // peut encore être enregistrée pendant finishGraceMs (une course dure 80 s).
+  endsAt: env.ENDS_AT || '2026-12-22T14:00:00+01:00',
+  finishGraceMs: 3 * 60 * 1000,
   // Barème (identique à GAME_CONFIG.points dans public/game.js)
   points: { papillon: 100, licorne: 500, lettre: 1000, davComplet: 3, parPixel: 0.1 },
   // Anti-triche : limites physiques du jeu (identiques à GAME_CONFIG dans public/game.js)
@@ -100,7 +103,8 @@ function saveDb() {
 }
 
 // ---------- Utilitaires HTTP ----------
-const isClosed = () => Date.now() > new Date(CONFIG.endsAt).getTime();
+const endsAtMs = () => new Date(CONFIG.endsAt).getTime();
+const isClosed = () => Date.now() > endsAtMs();
 
 function send(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -328,6 +332,12 @@ async function api(req, res, url) {
     });
   }
 
+  // GET /api/contest : fin du concours, pour le décompte de l'accueil (avec l'heure du serveur,
+  // pour ne pas dépendre de l'horloge du PC du joueur)
+  if (req.method === 'GET' && url.pathname === '/api/contest') {
+    return send(res, 200, { endsAt: new Date(endsAtMs()).toISOString(), now: Date.now(), closed: isClosed() });
+  }
+
   // Tout le reste exige d'être connecté avec Discord
   if (!user) return send(res, 401, { message: 'Connecte-toi avec Discord pour jouer.' });
 
@@ -346,6 +356,7 @@ async function api(req, res, url) {
     const game = db.games[parts[2]];
     if (!game || game.player !== user.discordId) return send(res, 404, { message: 'Partie inconnue.' });
     if (game.finishedAt) return send(res, 409, { message: 'Partie déjà terminée.' });
+    if (Date.now() > endsAtMs() + CONFIG.finishGraceMs) return send(res, 403, { closed: true, message: 'Le concours est terminé.' });
     const body = await readJson(req);
     const result = computeScore(body, (Date.now() - game.startedAt) / 1000);
     if (result.error) return send(res, 422, { message: result.error });

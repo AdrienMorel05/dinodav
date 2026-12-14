@@ -152,6 +152,11 @@ nav { display: flex; align-items: center; gap: 16px; }
 .hero .lead { margin: 0; max-width: 520px; }
 .hero .prize { margin: 0; width: 100%; max-width: 540px; text-align: left; }
 .prize-rule { color: var(--accent); font-weight: 700; font-size: 14px; }
+/* Décompte jusqu'à la fin du concours */
+.countdown { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #ffffff22; }
+.countdown-label { font-size: 13px; color: var(--muted); }
+.countdown-time { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; }
+.countdown.urgent .countdown-time, .countdown.over .countdown-time { color: var(--accent); }
 .play-row { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; width: 100%; max-width: 540px; }
 .big-btn { font-size: 22px; padding: 16px 56px; margin: 0; box-shadow: 0 8px 24px #b6218155; }
 .my-best { color: var(--muted); font-size: 15px; }

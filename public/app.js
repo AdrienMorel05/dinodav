@@ -363,5 +363,36 @@
     })(start);
   }
 
+  // ----- Fin du concours : décompte sur l'accueil, puis plus de nouvelle partie -----
+  let contest = null; // { end : fin en ms, offset : écart entre l'horloge du serveur et celle du PC }
+  const pad = (n) => String(n).padStart(2, '0');
+  function tickContest() {
+    if (!contest) return;
+    const left = contest.end - (Date.now() + contest.offset);
+    const box = $('#countdown');
+    box.hidden = false;
+    if (left <= 0) {
+      box.classList.add('over');
+      $('#countdown-label').textContent = 'Le concours est terminé';
+      $('#countdown-time').textContent = 'Merci à tous ! 🎉';
+      $('#play').disabled = true;
+      $('#play').textContent = 'Concours terminé';
+      $('#replay').disabled = true;
+      return;
+    }
+    const s = Math.floor(left / 1000);
+    const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+    // « mardi 22 décembre à 14 h » (heure de Paris)
+    const fr = (o) => new Date(contest.end).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', ...o });
+    const [hh, mm] = fr({ hour: '2-digit', minute: '2-digit' }).split(':');
+    const when = `${fr({ weekday: 'long', day: 'numeric', month: 'long' })} à ${Number(hh)} h${mm === '00' ? '' : ' ' + mm}`;
+    $('#countdown-label').textContent = `Fin du concours ${when}, plus que`;
+    $('#countdown-time').textContent = `${d ? d + ' j ' : ''}${pad(h)} h ${pad(m)} min ${pad(s % 60)} s`;
+    box.classList.toggle('urgent', left < 3600 * 1000); // dernière heure
+  }
+  api('GET', '/api/contest')
+    .then((d) => { contest = { end: Date.parse(d.endsAt), offset: d.now - Date.now() }; tickContest(); setInterval(tickContest, 1000); })
+    .catch(() => {});
+
   show('home');
 })();
