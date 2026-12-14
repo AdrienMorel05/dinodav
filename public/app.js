@@ -170,7 +170,7 @@
   // ----- Mobile / tablette : plein écran en paysage -----
   // Android : plein écran + verrouillage paysage. iPhone/iPad (pas de verrouillage possible) :
   // en portrait, le CSS pivote la page du jeu de 90° pour qu'elle remplisse l'écran.
-  const isTouch = matchMedia('(pointer: coarse) and (hover: none)').matches;
+  const isTouch = document.documentElement.classList.contains('mobile');
   async function enterLandscape() {
     if (!isTouch) return;
     try {

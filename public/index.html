@@ -6,6 +6,16 @@
   <title>Dav Rush</title>
   <link rel="icon" type="image/svg+xml" href="assets/brand/icone-dav-rush.svg">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Vrai téléphone ou tablette (et pas un PC à écran tactile) : jeu plein écran en paysage.
+    // iPadOS se présente comme un Mac : on le reconnaît à son écran tactile.
+    (function () {
+      var ua = navigator.userAgent;
+      var mobile = (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod|Mobile/i.test(ua)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (mobile) document.documentElement.classList.add('mobile');
+    })();
+  </script>
 </head>
 <body>
   <header class="top">
@@ -44,7 +54,7 @@
         <h2>Les points</h2>
         <ul class="points">
           <li><img data-art="papillon" alt="" class="ico-flap"> Papillon <b>100</b></li>
-          <li><img data-art="licorne" alt="" class="ico-bob"> Licorne&nbsp;: triple saut 10&nbsp;s <b>500</b></li>
+          <li><img data-art="licorne" alt="" class="ico-bob"> Licorne&nbsp;: triple saut 5&nbsp;s <b>500</b></li>
           <li><img data-art="lettre-D" alt="" class="ico-wave"><img data-art="lettre-A" alt="" class="ico-wave"><img data-art="lettre-V" alt="" class="ico-wave"> Une lettre par lieu <b>1&nbsp;000</b></li>
           <li>DAV complet (les 3 lettres) <b>+3</b></li>
         </ul>

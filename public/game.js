@@ -26,19 +26,32 @@ window.GAME_CONFIG = {
   // Une licorne toutes les X à Y secondes de jeu
   unicornEvery: [22, 35],
   // Bonus licorne : triple saut pendant X secondes
-  unicornBonusSeconds: 10,
+  unicornBonusSeconds: 5,
 
   // Hauteur (px au-dessus du sol) des lettres D-A-V et amplitude de leur va-et-vient.
   // Plus c'est haut, plus il faut un double saut parfait.
   letterHeight: 285,
   letterSwing: 36,
+  // Hauteur (px au-dessus du sol) des obstacles hauts : au-dessus d'un saut simple, dans un double saut
+  // (bas de l'obstacle ; le haut du joueur monte à ~208 px en saut simple)
+  highFlyerHeight: [215, 235],
+  // Pas d'obstacle en hauteur avant cette distance (px) : un début de partie tranquille
+  highFlyersFrom: 2500,
+  // Taille d'affichage du personnage
+  playerScale: 1.3,
+  // Netteté : le jeu est dessiné X fois plus grand que 960 x 540 (2 = net sur grand écran et téléphone)
+  hd: 2,
+  // Décor de fond adouci : saturation (-1 = noir et blanc) et luminosité (1 = inchangée)
+  backgroundDim: { saturate: -0.5, brightness: 0.65 },
+  // Vitesse de défilement du décor lointain et du décor proche (par rapport au sol)
+  parallax: { far: 0.1, near: 0.28 },
 
-  // Décors : distance de départ (px), obstacles au sol et volants,
+  // Décors : distance de départ (px), obstacles au sol, volants bas, volants hauts,
   // et zone (px) où apparaît la lettre du décor.
   stages: [
-    { key: 'bureau', from: 0, ground: ['chaise', 'carton', 'cafe'], flyers: ['nerf'], letter: 'D', letterZone: [2600, 6000] },
-    { key: 'ville', from: 7000, ground: ['pave', 'velo', 'cone'], flyers: ['biere', 'welsh'], letter: 'A', letterZone: [9500, 16000] },
-    { key: 'stade', from: 18000, ground: ['plot', 'ballon', 'haie'], flyers: ['ballon-air'], letter: 'V', letterZone: [20500, 27000] },
+    { key: 'bureau', from: 0, ground: ['chaise', 'carton', 'cafe'], flyers: ['nerf'], highFlyers: ['avion'], letter: 'D', letterZone: [2600, 6000] },
+    { key: 'ville', from: 7000, ground: ['pave', 'velo', 'cone'], flyers: ['biere', 'welsh'], highFlyers: ['biere', 'welsh'], letter: 'A', letterZone: [9500, 16000] },
+    { key: 'stade', from: 18000, ground: ['plot', 'ballon', 'haie'], flyers: ['ballon-air'], highFlyers: ['ballon-air'], letter: 'V', letterZone: [20500, 27000] },
   ],
   images: {},
 };
@@ -54,17 +67,29 @@ window.GAME_CONFIG = {
     stade: [0x05040f, hex(T.colors.dark)],
   };
 
-  /** Charge tous les visuels (SVG de art.js ou images de remplacement) une seule fois. */
+  /* Haute définition : le jeu raisonne toujours en 960 x 540 (positions, vitesses, collisions),
+   * mais il est dessiné R fois plus grand, avec des visuels calculés R fois plus grands.
+   * Un visuel « HD » est donc affiché à l'échelle S = 1/R pour garder sa taille dans le jeu. */
+  const R = Math.max(1, C.hd || 1);
+  const S = 1 / R;
+
+  /** Charge tous les visuels (SVG de art.js ou images de remplacement) une seule fois,
+   *  dessinés R fois plus grands (un SVG reste net à toutes les tailles). */
   let texturesPromise = null;
   window.loadGameArt = function () {
     if (texturesPromise) return texturesPromise;
     const entries = Object.entries(window.ART.assets);
     texturesPromise = Promise.all(entries.map(([key, a]) => new Promise((resolve) => {
       const img = new Image();
-      img.onload = () => resolve([key, img]);
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(a.w * R);
+        canvas.height = Math.round(a.h * R);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve([key, canvas]);
+      };
       img.onerror = () => { console.warn('Visuel introuvable :', key); resolve([key, null]); };
       img.src = (C.images && C.images[key]) || a.uri;
-      if (!C.images?.[key]) { img.width = a.w; img.height = a.h; }
     }))).then((list) => Object.fromEntries(list.filter(([, img]) => img)));
     return texturesPromise;
   };
@@ -72,10 +97,20 @@ window.GAME_CONFIG = {
   class RunnerScene extends Phaser.Scene {
     constructor() { super('run'); }
 
+    /** Taille d'un visuel dans le jeu (ses pixels HD divisés par R). */
+    texW(key) { return this.textures.get(key).getSourceImage().width * S; }
+    texH(key) { return this.textures.get(key).getSourceImage().height * S; }
+
     create() {
       for (const [key, img] of Object.entries(this.game.registry.get('art'))) {
         if (!this.textures.exists(key)) this.textures.addImage(key, img);
       }
+      // Haute définition : la caméra agrandit le monde 960 x 540 pour remplir le canevas R fois plus grand
+      this.cameras.main.setZoom(R).centerOn(C.width / 2, C.height / 2);
+      this.physics.world.setBounds(0, 0, C.width, C.height);
+      // Textes calculés en haute définition eux aussi
+      const addText = this.add.text.bind(this.add);
+      this.add.text = (x, y, text, style = {}) => addText(x, y, text, { resolution: R, ...style });
       const { width: W, height: H } = C;
       this.char = C.character in window.ART.characters ? C.character : 'nicolas';
 
@@ -95,10 +130,18 @@ window.GAME_CONFIG = {
             sky.fillStyle(0xfff6d5).fillRect(x - 26, 56, 52, 18);
           }
         }
-        const farH = this.textures.get(`far-${key}`).getSourceImage().height;
-        const far = this.add.tileSprite(0, C.groundY - farH, W, farH, `far-${key}`).setOrigin(0, 0);
-        const near = this.add.tileSprite(0, C.groundY - 160, W, 160, `near-${key}`).setOrigin(0, 0);
+        const farH = this.texH(`far-${key}`);
+        const far = this.add.tileSprite(0, C.groundY - farH, W, farH, `far-${key}`).setOrigin(0, 0).setTileScale(S);
+        const near = this.add.tileSprite(0, C.groundY - 160, W, 160, `near-${key}`).setOrigin(0, 0).setTileScale(S);
         this.layers[key] = [sky, far, near];
+        // Décor adouci (moins de couleurs, plus sombre) pour que joueur, papillons et obstacles ressortent
+        const { saturate, brightness } = C.backgroundDim;
+        for (const layer of [sky, far, near]) {
+          if (!layer.postFX) continue; // rendu sans WebGL : décor laissé tel quel
+          const cm = layer.postFX.addColorMatrix();
+          cm.saturate(saturate);
+          cm.brightness(brightness, true);
+        }
       }
       // Fond sombre visible dans les trous
       this.add.rectangle(0, C.groundY + 12, W, H, 0x0c0a24).setOrigin(0, 0);
@@ -110,15 +153,26 @@ window.GAME_CONFIG = {
       this.platforms = this.physics.add.group(opts);
       this.obstacles = this.physics.add.group(opts);
       this.pickups = this.physics.add.group(opts);
-      this.movers = [this.platforms, this.obstacles, this.pickups];
+      this.shadows = this.physics.add.group(opts);   // ombres au sol, sans collision
+      this.movers = [this.platforms, this.shadows, this.obstacles, this.pickups];
 
       // ----- Joueur -----
       this.player = this.physics.add.sprite(C.playerX, C.groundY - 80, `${this.char}-run-0`);
-      this.player.body.setSize(20, 58).setOffset(10, 8);
+      // Personnage agrandi (il paraissait minuscule face au décor). La zone de collision
+      // est donnée en pixels de l'image d'origine (40 x 70, ici x R en HD) : 17 x 48 → environ 22 x 62
+      // dans le jeu, pieds au même endroit que le dessin.
+      this.player.setScale(C.playerScale * S);
+      this.player.body.setSize(17 * R, 48 * R).setOffset(11.5 * R, 18 * R);
       this.player.body.setGravityY(C.gravity);
       this.player.setDepth(10);
 
-      this.physics.add.collider(this.player, this.platforms);
+      // Contact réel avec le sol ou une plateforme. On ne se fie pas à body.touching :
+      // les « overlap » (papillons, obstacles) le mettent aussi à vrai, ce qui rechargeait
+      // les sauts en plein vol.
+      this.platformContactAt = -1e9;
+      this.physics.add.collider(this.player, this.platforms, (pl, p) => {
+        if (pl.body.bottom <= p.body.top + 2) this.platformContactAt = this.time.now;
+      });
       this.physics.add.overlap(this.player, this.obstacles, (_, o) => this.hit(o));
       this.physics.add.overlap(this.player, this.pickups, (_, p) => this.collect(p));
 
@@ -145,6 +199,8 @@ window.GAME_CONFIG = {
       // Position (en distance) de la lettre de chaque décor pour cette partie
       this.letterAt = Object.fromEntries(C.stages.map((s) => [s.letter, Phaser.Math.Between(...s.letterZone)]));
       this.letterSpawned = new Set();
+      this.lastRaisedAt = -1e9;    // position (distance) de la dernière plateforme surélevée
+      this.lastHighAt = -1e9;      // position (distance) du dernier obstacle haut
 
       this.edge = 0;
       this.addPlatform(0, C.groundY, W + 400, true, 'bureau');
@@ -171,19 +227,24 @@ window.GAME_CONFIG = {
       const W = C.width;
       const style = { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: '#ffffff', stroke: '#131033', strokeThickness: 5 };
       // Fonds semi-transparents : le HUD reste lisible sur le plafond blanc des bureaux
-      this.add.graphics().setDepth(29).fillStyle(0x131033, 0.55)
+      this.add.graphics().setDepth(29).fillStyle(0x131033, 0.78)
         .fillRoundedRect(8, 8, 200, 92, 14)
         .fillRoundedRect(W - 196, 8, 188, 104, 14);
       this.scoreText = this.add.text(20, 14, '0', style).setDepth(30);
-      this.add.image(34, 70, 'papillon').setDepth(30);
+      this.add.image(34, 70, 'papillon').setScale(S).setDepth(30);
       this.papText = this.add.text(54, 56, '0', { ...style, fontSize: '22px' }).setDepth(30);
-      this.add.image(122, 70, 'licorne').setScale(0.55).setDepth(30);
+      this.add.image(122, 70, 'licorne').setScale(0.55 * S).setDepth(30);
       this.uniText = this.add.text(144, 56, '0', { ...style, fontSize: '22px' }).setDepth(30);
-      this.livesText = this.add.text(W - 20, 14, '', { ...style, color: '#ff4d8d' }).setOrigin(1, 0).setDepth(30);
+      // Vies : un cœur par vie, centrés dans la case de droite (au-dessus de D A V).
+      // Cœur plein rose à contour blanc ; vie perdue : cœur sombre.
+      const panelCx = W - 196 + 188 / 2;
+      this.hearts = Array.from({ length: C.lives }, (_, i) => this.add.text(panelCx + (i - (C.lives - 1) / 2) * 44, 38, '♥', {
+        fontFamily: FONT, fontSize: '38px', fontStyle: '800', color: '#ff4d8d', stroke: '#ffffff', strokeThickness: 4,
+      }).setOrigin(0.5).setDepth(30));
       this.letterSlots = {};
       C.stages.forEach(({ letter }, i) => {
-        this.letterSlots[letter] = this.add.image(W - 150 + i * 42, 82, `lettre-${letter}`)
-          .setScale(0.62).setDepth(30).setAlpha(0.25).setTint(0x777788);
+        this.letterSlots[letter] = this.add.image(panelCx + (i - 1) * 44, 82, `lettre-${letter}`)
+          .setScale(0.62 * S).setDepth(30).setAlpha(0.5).setTint(0xa4a4c4); // lettre pas encore attrapée : grisée mais lisible
       });
       this.bonusText = this.add.text(W / 2, 112, '', {
         fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: '#ffffff', stroke: T.colors.primary, strokeThickness: 6,
@@ -199,7 +260,13 @@ window.GAME_CONFIG = {
       this.scoreText.setText(`${this.score.toLocaleString('fr-FR')} pts`);
       this.papText.setText(String(this.counts.papillon));
       this.uniText.setText(String(this.counts.licorne));
-      this.livesText.setText('♥'.repeat(Math.max(0, this.lives)));
+      this.hearts.forEach((h, i) => {
+        const alive = i < this.lives;
+        if (h.getData('alive') === alive) return;
+        h.setData('alive', alive);
+        if (alive) h.setColor('#ff4d8d').setStroke('#ffffff', 4).setAlpha(1);
+        else h.setColor('#3a3560').setStroke('#5a5488', 3).setAlpha(0.9);
+      });
       const left = Math.ceil(this.bonusUntil - this.elapsed);
       this.bonusText.setText(left > 0 ? `🦄 Triple saut : ${left} s` : '');
     }
@@ -237,7 +304,7 @@ window.GAME_CONFIG = {
 
     // ================= Parcours =================
     addPlatform(x, y, width, isGround, stageKey) {
-      const p = this.add.tileSprite(x, y, width, isGround ? C.height - y : 26, `ground-${stageKey}`).setOrigin(0, 0);
+      const p = this.add.tileSprite(x, y, width, isGround ? C.height - y : 26, `ground-${stageKey}`).setOrigin(0, 0).setTileScale(S);
       this.platforms.add(p);
       p.body.setAllowGravity(false).setImmovable(true);
       p.body.checkCollision.down = false;
@@ -247,16 +314,21 @@ window.GAME_CONFIG = {
     }
 
     addObject(group, key, x, y) {
-      const o = group.create(x, y, key);
+      const o = group.create(x, y, key).setScale(S); // visuel HD affiché à sa taille de jeu
       o.body.setAllowGravity(false).setImmovable(true);
       return o;
     }
 
     addGroundObstacle(key, x) {
-      const h = this.textures.get(key).getSourceImage().height;
+      const h = this.texH(key);
+      // Ombre portée : pose l'obstacle sur le sol et le détache du décor
+      const shadow = this.add.ellipse(x, C.groundY + 1, this.texW(key) * 0.95, 9, 0x000000, 0.32);
+      this.shadows.add(shadow);
+      shadow.body.setAllowGravity(false).setImmovable(true);
       const o = this.addObject(this.obstacles, key, x, C.groundY - h / 2);
-      o.body.setSize(o.width * 0.78, h * 0.85);
-      if (key === 'ballon') o.setData('roll', 90);
+      // Zone de collision en pixels de l'image HD (o.width, o.height)
+      o.body.setSize(o.width * 0.78, o.height * 0.85);
+      if (key === 'ballon') { o.setData('roll', 90); shadow.setData('extra', 90); }
       return o;
     }
 
@@ -271,6 +343,19 @@ window.GAME_CONFIG = {
         f.y = C.groundY - (Math.random() < 0.6 ? 26 : 96);
       }
       if (key === 'biere' || key === 'welsh') f.setData('spin', Math.random() < 0.5 ? 1 : -1);
+      return f;
+    }
+
+    /** Obstacle en hauteur : passe au-dessus d'un saut simple, mais touche
+     *  celui qui enchaîne les doubles sauts pour survoler le parcours. */
+    addHighFlyer(key, x) {
+      const f = this.addFlyer(key, x);
+      const amp = 10;
+      // Le bas de l'obstacle (balancement compris) reste au-dessus de la hauteur choisie
+      const y = C.groundY - Phaser.Math.Between(...C.highFlyerHeight) - (f.height * 0.75 * S) / 2 - amp; // demi-hauteur de la zone de collision, dans le jeu
+      f.y = y;
+      f.setData('bounce', false).setData('baseY', y).setData('amp', amp);
+      if (key === 'avion') f.setData('extra', 120); // plane un peu plus vite que le décor
       return f;
     }
 
@@ -306,7 +391,7 @@ window.GAME_CONFIG = {
         const gap = 210;
         const lt = this.addObject(this.pickups, `lettre-${L}`, gapStart + gap / 2, C.groundY - C.letterHeight);
         lt.setData('kind', 'lettre').setData('letter', L).setData('phase', Math.random() * 6);
-        lt.body.setSize(40, 44);
+        lt.body.setSize(40 * R, 44 * R);
         this.addFlyer(stage.flyers[0], gapStart - 60);
         this.edge = gapStart + gap;
         const w = R(500, 700);
@@ -328,22 +413,39 @@ window.GAME_CONFIG = {
         this.nextUnicornAt = this.elapsed + R(...C.unicornEvery);
         const u = this.addObject(this.pickups, 'licorne', x + width / 2, C.groundY - 170);
         u.setData('kind', 'licorne').setData('phase', Math.random() * 6);
-        u.body.setSize(44, 36);
+        u.body.setSize(44 * R, 36 * R);
       }
 
       let cursor = x + 160;
       while (cursor < x + width - 160) {
         const r = Math.random();
-        if (r < 0.33 + level * 0.2) {
+        // Seuils cumulés : obstacle au sol, volant bas, volant haut, papillons au sol, sinon plateforme
+        const tObstacle = 0.3 + level * 0.2;
+        const tFlyer = tObstacle + 0.14 + level * 0.01;
+        const tHigh = tFlyer + 0.12 + level * 0.05;
+        const tRow = Math.max(tHigh + 0.1, 0.84);
+        // Obstacles hauts et plateformes surélevées ne se croisent pas : depuis une plateforme,
+        // un saut simple monterait jusqu'aux obstacles hauts.
+        const at = this.distance + cursor;
+        const nearRaised = at - this.lastRaisedAt < 800;
+        const nearHigh = at - this.lastHighAt < 800;
+        const highAllowed = !nearRaised && at >= C.highFlyersFrom;
+        if (r < tObstacle) {
           this.addGroundObstacle(Phaser.Utils.Array.GetRandom(stage.ground), cursor);
           if (Math.random() < level * 0.4) this.addGroundObstacle(stage.ground[0], cursor + 48);
           this.papillonArc(cursor - 84, 5);
-        } else if (r < 0.5 + level * 0.15) {
+        } else if (r < tFlyer) {
           this.addFlyer(Phaser.Utils.Array.GetRandom(stage.flyers), cursor);
           this.papillonRow(cursor - 120, 2);
-        } else if (r < 0.78) {
+        } else if (r < tHigh && highAllowed) {
+          // En hauteur : rester au sol est récompensé par une rangée de papillons
+          this.addHighFlyer(Phaser.Utils.Array.GetRandom(stage.highFlyers), cursor);
+          this.papillonRow(cursor - 80, 4);
+          this.lastHighAt = at;
+        } else if (r < tRow || nearHigh) {
           this.papillonRow(cursor, 4);
         } else {
+          this.lastRaisedAt = at;
           this.addPlatform(cursor, C.groundY - 140, 200, false, stage.key);
           this.papillonRow(cursor + 24, 4, C.groundY - 172);
         }
@@ -364,9 +466,9 @@ window.GAME_CONFIG = {
     /** Petite gerbe de papillons sous le joueur (double et triple saut pendant le bonus). */
     burst() {
       for (let i = 0; i < 7; i++) {
-        const b = this.add.image(this.player.x, this.player.y + 26, 'papillon').setDepth(9).setScale(0.45);
+        const b = this.add.image(this.player.x, this.player.y + 26, 'papillon').setDepth(9).setScale(0.45 * S);
         this.tweens.add({ targets: b, x: b.x + Phaser.Math.Between(-60, 30), y: b.y + Phaser.Math.Between(10, 50),
-          alpha: 0, scale: 0.15, angle: Phaser.Math.Between(-90, 90), duration: 500, onComplete: () => b.destroy() });
+          alpha: 0, scale: 0.15 * S, angle: Phaser.Math.Between(-90, 90), duration: 500, onComplete: () => b.destroy() });
       }
     }
 
@@ -374,7 +476,7 @@ window.GAME_CONFIG = {
      *  (le contact reste vrai une image après l'impulsion, ce qui offrait un 3e saut). */
     isGrounded() {
       const body = this.player.body;
-      return (body.blocked.down || body.touching.down) && body.velocity.y >= 0 && this.time.now - this.jumpedAt > 120;
+      return this.time.now - this.platformContactAt < 90 && body.velocity.y >= 0 && this.time.now - this.jumpedAt > 120;
     }
 
     tryJump() {
@@ -431,15 +533,15 @@ window.GAME_CONFIG = {
           this.jumpsLeft = Math.min(3, this.jumpsLeft + 1); // utilisable tout de suite, même en l'air
           this.showBanner('Triple saut !');
         }
-        this.cameras.main.flash(150, 255, 180, 220);
+        this.softFlash(0xffb4dc);
       } else if (kind === 'lettre') {
         const L = letter;
         this.letters.add(L);
         this.popText(x, y, `${L} ! +${C.points.lettre}`, '#ffd166', 36);
-        this.cameras.main.flash(200, 255, 230, 150);
+        this.softFlash(0xffe696);
         const slot = this.letterSlots[L];
         slot.clearTint().setAlpha(1);
-        this.tweens.add({ targets: slot, scale: 1.1, duration: 160, yoyo: true });
+        this.tweens.add({ targets: slot, scale: 1.1 * S, duration: 160, yoyo: true });
         if (this.letters.size === C.stages.length) this.celebrateDav();
       }
       this.updateHud();
@@ -450,11 +552,11 @@ window.GAME_CONFIG = {
       this.davComplete = true;
       const cx = C.width / 2, cy = 200;
       const papi = this.add.image(cx, cy - 20, 'papillon').setDepth(44).setScale(0).setAlpha(0.9);
-      this.tweens.add({ targets: papi, scale: 4.5, alpha: 0.35, duration: 700, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: papi, scale: 4.5 * S, alpha: 0.35, duration: 700, ease: 'Back.easeOut' });
       const big = C.stages.map(({ letter }, i) => {
         const slot = this.letterSlots[letter];
-        const img = this.add.image(slot.x, slot.y, `lettre-${letter}`).setDepth(45).setScale(0.6);
-        this.tweens.add({ targets: img, x: cx + (i - 1) * 70, y: cy, scale: 1.6, angle: 360, duration: 800, delay: i * 120, ease: 'Cubic.easeOut' });
+        const img = this.add.image(slot.x, slot.y, `lettre-${letter}`).setDepth(45).setScale(0.6 * S);
+        this.tweens.add({ targets: img, x: cx + (i - 1) * 70, y: cy, scale: 1.6 * S, angle: 360, duration: 800, delay: i * 120, ease: 'Cubic.easeOut' });
         return img;
       });
       const label = this.add.text(cx, cy + 70, `DAV COMPLET !  +${C.points.davComplet}`, {
@@ -466,15 +568,22 @@ window.GAME_CONFIG = {
       });
     }
 
+    /** Lueur douce plein écran (remplace les flashs blancs, trop agressifs pour les yeux). */
+    softFlash(color) {
+      const glow = this.add.rectangle(0, 0, C.width, C.height, color, 1).setOrigin(0, 0).setDepth(28).setAlpha(0);
+      this.tweens.add({ targets: glow, alpha: 0.18, duration: 120, yoyo: true, ease: 'Sine.easeInOut', onComplete: () => glow.destroy() });
+    }
+
     hit(obstacle) {
       if (this.time.now < this.invincibleUntil || this.over) return;
       obstacle.destroy();
       this.lives -= 1;
-      this.cameras.main.shake(150, 0.01);
+      this.cameras.main.shake(140, 0.004); // secousse légère
       this.updateHud();
       if (this.lives <= 0) return this.gameOver();
       this.invincibleUntil = this.time.now + 1500;
-      this.tweens.add({ targets: this.player, alpha: 0.3, duration: 120, yoyo: true, repeat: 5, onComplete: () => this.player.setAlpha(1) });
+      // Clignotement lent et doux pendant l'invincibilité
+      this.tweens.add({ targets: this.player, alpha: 0.5, duration: 250, yoyo: true, repeat: 2, onComplete: () => this.player.setAlpha(1) });
     }
 
     get score() {
@@ -519,8 +628,9 @@ window.GAME_CONFIG = {
 
       for (const { key } of C.stages) {
         const [, far, near] = this.layers[key];
-        far.tilePositionX += this.speed * dt * 0.15;
-        near.tilePositionX += this.speed * dt * 0.4;
+        // tilePositionX se compte en pixels de l'image HD : x R pour garder la vitesse dans le jeu
+        far.tilePositionX += this.speed * dt * C.parallax.far * R;
+        near.tilePositionX += this.speed * dt * C.parallax.near * R;
       }
 
       for (const group of this.movers) {
@@ -539,17 +649,17 @@ window.GAME_CONFIG = {
           f.y = C.groundY - 18 - Math.abs(Math.sin(time / 380 + wave)) * 130;
           f.angle -= this.speed * dt * 2;
         } else {
-          f.y = C.groundY - 100 + Math.sin(time / 300 + wave) * 34;
+          f.y = (f.getData('baseY') ?? C.groundY - 100) + Math.sin(time / 300 + wave) * (f.getData('amp') ?? 34);
         }
       }
       for (const p of this.pickups.getChildren()) {
         const ph = p.getData('phase');
         const kind = p.getData('kind');
-        if (kind === 'papillon') p.scaleX = 0.35 + 0.65 * Math.abs(Math.cos(time / 110 + ph));
+        if (kind === 'papillon') p.scaleX = (0.35 + 0.65 * Math.abs(Math.cos(time / 110 + ph))) * S;
         else if (kind === 'licorne') p.y = C.groundY - 170 + Math.sin(time / 260 + ph) * 55;
         else if (kind === 'lettre') {
           p.y = C.groundY - C.letterHeight + Math.sin(time / 230 + ph) * C.letterSwing;
-          p.setScale(1 + Math.sin(time / 90) * 0.06);
+          p.setScale((1 + Math.sin(time / 90) * 0.06) * S);
         }
       }
 
@@ -563,7 +673,7 @@ window.GAME_CONFIG = {
           this.tweens.add({ targets: dot, x: dot.x - 90, alpha: 0, scale: 0.3, duration: 450, onComplete: () => dot.destroy() });
         }
         const ending = this.bonusUntil - this.elapsed < 2;
-        this.player.setTint(ending && Math.floor(time / 150) % 2 ? 0xffffff : 0xffd6ec);
+        this.player.setTint(ending && Math.floor(time / 320) % 2 ? 0xffffff : 0xffd6ec); // fin du bonus : clignotement lent
       } else if (this.player.tintTopLeft !== 0xffffff && !this.over) {
         this.player.clearTint();
       }
@@ -601,8 +711,9 @@ window.GAME_CONFIG = {
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent,
-      width: C.width,
-      height: C.height,
+      // Canevas R fois plus grand (netteté) ; la caméra garde le monde en 960 x 540
+      width: C.width * R,
+      height: C.height * R,
       backgroundColor: T.colors.dark,
       physics: { default: 'arcade', arcade: { debug: false } },
       scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.NO_CENTER }, // centrage en CSS (#game en flex)

@@ -152,9 +152,18 @@
     cafe: svg(38, 52, '0 0 38 52', `<rect x="1" y="0" width="36" height="52" rx="5" fill="#2c2c34"/><rect x="5" y="5" width="28" height="12" rx="2" fill="#7fd1ff" opacity=".75"/>
       <rect x="9" y="22" width="20" height="18" rx="2" fill="#16161b"/><path d="M14,30 h10 v8 q-5,3 -10,0z" fill="#fff"/><circle cx="31" cy="11" r="1.6" fill="#ff5c8a"/>
       <rect x="1" y="46" width="36" height="6" fill="#1b1b20"/>`),
-    nerf: svg(22, 22, '0 0 22 22', `<circle cx="11" cy="11" r="10.5" fill="#ffb000"/><circle cx="11" cy="11" r="10.5" fill="none" stroke="#e08a00" stroke-width="1"/>
-      <circle cx="7" cy="7" r="1.8" fill="#e08a00"/><circle cx="14" cy="6" r="1.8" fill="#e08a00"/><circle cx="11" cy="12" r="1.8" fill="#e08a00"/><circle cx="6" cy="14" r="1.8" fill="#e08a00"/><circle cx="16" cy="14" r="1.8" fill="#e08a00"/><circle cx="10" cy="18" r="1.8" fill="#e08a00"/>
-      <circle cx="6" cy="5" r="2.5" fill="#fff" opacity=".5"/>`),
+    // Fléchette Nerf : mousse bleue, embout orange tourné vers le joueur (elle arrive de la droite)
+    nerf: svg(48, 16, '0 0 48 16', `<path d="M48,2 h-6 v12 h6" fill="none" stroke="#fff" stroke-width="1.4" opacity=".35"/>
+      <rect x="9" y="1.5" width="38" height="13" rx="2" fill="#2f5fd0"/><rect x="9" y="1.5" width="38" height="4" rx="1.5" fill="#5b86ea"/>
+      <rect x="9" y="11" width="38" height="3.5" rx="1.5" fill="#1f449e"/>
+      <g fill="#1f449e" opacity=".55"><circle cx="16" cy="8" r=".9"/><circle cx="22" cy="10" r=".9"/><circle cx="27" cy="6.5" r=".9"/><circle cx="33" cy="9.5" r=".9"/><circle cx="39" cy="7" r=".9"/><circle cx="43" cy="10.5" r=".9"/><circle cx="19" cy="5.5" r=".9"/><circle cx="36" cy="12" r=".9"/></g>
+      <ellipse cx="46.5" cy="8" rx="1.6" ry="5" fill="#173a85"/>
+      <path d="M11,1 h-5 q-6,0 -6,7 q0,7 6,7 h5z" fill="#ff7a1a"/><path d="M10,1.6 h-4 q-4.6,0 -5.2,4 h9.2z" fill="#ffa65c"/>`),
+    // Avion en papier (obstacle haut des bureaux), pointe vers le joueur
+    avion: svg(48, 24, '0 0 48 24', `<path d="M2,12 L46,2.5 L30,21.5 Z" fill="#ffffff" stroke="#2b2f45" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M2,12 L46,2.5 L26,15 Z" fill="#dfe4f3"/><path d="M26,15 L30,21.5 L33,14 Z" fill="#aab3cf"/>
+      <path d="M2,12 L26,15 L46,2.5" stroke="#2b2f45" stroke-width="1.4" fill="none" stroke-linejoin="round"/>
+      <path d="M33,7 l9,-2" stroke="#ff5c8a" stroke-width="1.6"/>`),
     // Rues de Lille
     pave: svg(46, 30, '0 0 46 30', `<g stroke="#2d2d33" stroke-width="1.2"><rect x="2" y="16" width="14" height="13" rx="2" fill="#8d8a92"/><rect x="16" y="16" width="14" height="13" rx="2" fill="#7c7982"/><rect x="30" y="16" width="14" height="13" rx="2" fill="#8d8a92"/>
       <rect x="9" y="4" width="14" height="13" rx="2" fill="#9a97a0" transform="rotate(-12 16 10)"/><rect x="24" y="2" width="14" height="13" rx="2" fill="#86838c" transform="rotate(10 31 8)"/></g>`),
@@ -388,7 +397,7 @@
     'far-ville': [480, 260, farVille], 'near-ville': [480, 160, nearVille], 'ground-ville': [64, 120, groundVille],
     'far-stade': [480, 260, farStade], 'near-stade': [480, 160, nearStade], 'ground-stade': [64, 120, groundStade],
   };
-  const sizes = { chaise: [42, 48], carton: [44, 38], cafe: [38, 52], nerf: [22, 22], pave: [46, 30], velo: [58, 38], cone: [34, 40],
+  const sizes = { chaise: [42, 48], carton: [44, 38], cafe: [38, 52], nerf: [48, 16], avion: [48, 24], pave: [46, 30], velo: [58, 38], cone: [34, 40],
     biere: [30, 38], welsh: [42, 30], plot: [30, 30], ballon: [32, 32], 'ballon-air': [32, 32], haie: [46, 34] };
   for (const [k, s] of Object.entries(OBST)) assets[k] = [sizes[k][0], sizes[k][1], s];
   for (const [id, look] of Object.entries(LOOKS)) {

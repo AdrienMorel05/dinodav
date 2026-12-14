@@ -7,7 +7,7 @@ et court jusqu'au stade Pierre-Mauroy. Connexion Discord et classement : le 1er 
 | Objet | Points |
 |---|---|
 | Papillon rose (logo Davidson), partout sur le parcours | 100 |
-| Licorne rose, rare (une toutes les 22 à 35 s) : donne aussi le **triple saut pendant 10 s** | 500 |
+| Licorne rose, rare (une toutes les 22 à 35 s) : donne aussi le **triple saut pendant 5 s** | 500 |
 | Lettre D (bureaux), A (Lille), V (stade) : une par lieu, au-dessus d'un grand trou, double saut parfait obligatoire | 1 000 |
 | Les trois lettres dans la même partie : « DAV complet » + animation | +3 |
 | Distance | 1 pt tous les 10 px |
@@ -21,7 +21,8 @@ et refuse les parties incohérentes. Si tu changes le barème, modifie-le **à d
 - `public/art.js` : tous les visuels en SVG (personnages, papillon, licorne, lettres, obstacles, décors).
   Les apparences de Nicolas et Aurore sont dans `LOOKS` (dessinées d'après leurs photos, avec leur accord).
 - `public/game.js` → `GAME_CONFIG` : vitesse, vies, points, fréquence des licornes, durée du bonus triple saut (`unicornBonusSeconds`),
-  hauteur des lettres (`letterHeight` : plus c'est haut, plus c'est dur), obstacles de chaque lieu.
+  hauteur des lettres (`letterHeight` : plus c'est haut, plus c'est dur), obstacles de chaque lieu,
+  fond adouci (`backgroundDim`), vitesse du décor (`parallax`), netteté (`hd` : le jeu est dessiné 2 fois plus grand).
 - Remplacer un dessin par une image : `GAME_CONFIG.images`, avec la clé du visuel dans `art.js`.
 
 ## Connexion Discord

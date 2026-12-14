@@ -6,10 +6,22 @@
   <title>Connexion · Dav Rush</title>
   <link rel="icon" type="image/svg+xml" href="assets/brand/icone-dav-rush.svg">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Même détection que index.html : vrai téléphone ou tablette
+    (function () {
+      var ua = navigator.userAgent;
+      var mobile = (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod|Mobile/i.test(ua)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (mobile) document.documentElement.classList.add('mobile');
+      // Arrivée sur le site sans être connecté (auto=1) : sur PC, direction Discord tout de suite
+      var q = new URLSearchParams(location.search);
+      if (q.get('auto') && !mobile) location.replace('/auth/discord?next=' + encodeURIComponent(q.get('next') || '/'));
+    })();
+  </script>
 </head>
 <body>
-  <!-- Affichée seulement si la connexion Discord a échoué, après une déconnexion,
-       ou en local quand Discord n'est pas configuré. Sinon, le site envoie directement sur Discord. -->
+  <!-- Sur PC, on ne fait que passer (direction Discord), sauf après un échec, une déconnexion,
+       ou en local sans Discord. Sur téléphone / tablette, un bouton à toucher ouvre l'appli Discord si elle est installée. -->
   <section class="screen active login-screen">
     <img src="assets/brand/logo-dav-rush.svg" alt="Dav Rush" class="login-logo">
     <div class="card login-card">
@@ -28,7 +40,17 @@
       guild: 'Ce compte Discord n’est pas membre du serveur Discord de l’entreprise.',
       config: 'La connexion Discord n’est pas encore configurée sur ce serveur.',
     };
-    document.getElementById('discord').href = '/auth/discord?next=' + encodeURIComponent(next);
+    const btn = document.getElementById('discord');
+    btn.href = '/auth/discord?next=' + encodeURIComponent(next);
+    // Téléphone / tablette : le bouton pointe directement vers discord.com (lien touché par le joueur),
+    // ce qui laisse le téléphone ouvrir l'appli Discord. Le lien est renouvelé toutes les 5 min (validité 10 min).
+    if (document.documentElement.classList.contains('mobile')) {
+      document.getElementById('msg').textContent = 'Connecte-toi avec Discord pour jouer : l’appli s’ouvre si elle est installée.';
+      const refreshLink = () => fetch('/auth/discord/link?next=' + encodeURIComponent(next), { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && d.url) btn.href = d.url; }).catch(() => {});
+      refreshLink();
+      setInterval(refreshLink, 5 * 60 * 1000);
+    }
     if (q.get('out')) document.getElementById('msg').textContent = 'Tu es déconnecté. À bientôt sur la piste !';
     if (q.get('error')) {
       const err = document.getElementById('err');

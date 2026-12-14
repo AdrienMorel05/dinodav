@@ -173,8 +173,9 @@ function loginPlayer(req, res, discordUser, nextPage) {
 }
 
 // ---------- Discord OAuth2 ----------
-async function discordAuthorize(req, res, url) {
-  if (!CONFIG.discordClientId) return redirect(res, '/login.html?error=config');
+/** Adresse d'autorisation Discord + cookies anti-CSRF. `prompt=none` : pas de nouvel écran
+ *  d'autorisation pour qui a déjà accepté une fois. */
+function discordAuthorizeUrl(url) {
   const next = safeNext(url.searchParams.get('next'));
   const state = crypto.randomBytes(16).toString('hex');
   const params = new URLSearchParams({
@@ -185,7 +186,23 @@ async function discordAuthorize(req, res, url) {
     state,
     prompt: 'none',
   });
-  redirect(res, `https://discord.com/oauth2/authorize?${params}`, [cookie(STATE_COOKIE, state, 600), cookie(NEXT_COOKIE, next, 600)]);
+  return { location: `https://discord.com/oauth2/authorize?${params}`, cookies: [cookie(STATE_COOKIE, state, 600), cookie(NEXT_COOKIE, next, 600)] };
+}
+
+async function discordAuthorize(req, res, url) {
+  if (!CONFIG.discordClientId) return redirect(res, '/login.html?error=config');
+  const { location, cookies } = discordAuthorizeUrl(url);
+  redirect(res, location, cookies);
+}
+
+/** Pour le bouton de la page de connexion sur téléphone : le lien pointe directement vers
+ *  discord.com, ce qui permet au téléphone d'ouvrir l'appli Discord quand on le touche
+ *  (une redirection automatique, elle, reste dans le navigateur). */
+async function discordAuthorizeLink(req, res, url) {
+  if (!CONFIG.discordClientId) return send(res, 404, { message: 'Discord non configuré.' });
+  const { location, cookies } = discordAuthorizeUrl(url);
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Set-Cookie': cookies });
+  res.end(JSON.stringify({ url: location }));
 }
 
 async function discordCallback(req, res, url) {
@@ -341,6 +358,7 @@ async function api(req, res, url) {
 // ---------- Connexion ----------
 async function auth(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/auth/discord') return discordAuthorize(req, res, url);
+  if (req.method === 'GET' && url.pathname === '/auth/discord/link') return discordAuthorizeLink(req, res, url);
   if (req.method === 'GET' && url.pathname === '/auth/discord/callback') return discordCallback(req, res, url);
   // Après déconnexion, page de connexion (sinon Discord reconnecterait aussitôt)
   if (url.pathname === '/auth/logout') return redirect(res, '/login.html?out=1', [cookie(AUTH_COOKIE, '', 0)]);
@@ -376,9 +394,11 @@ http.createServer((req, res) => {
   if (url.pathname.startsWith('/api/')) handler = api(req, res, url);
   else if (url.pathname.startsWith('/auth/')) handler = auth(req, res, url);
   else if (PROTECTED_PAGES[url.pathname] && !currentUser(req)) {
-    // Pas connecté : Discord directement (ou la page de connexion si Discord n'est pas configuré, en local)
-    const next = PROTECTED_PAGES[url.pathname];
-    return redirect(res, CONFIG.discordClientId ? `/auth/discord?next=${encodeURIComponent(next)}` : `/login.html?next=${encodeURIComponent(next)}`);
+    // Pas connecté : page de connexion. Avec `auto=1`, elle part aussitôt sur Discord sur PC,
+    // et affiche un bouton sur téléphone / tablette (qui peut ouvrir l'appli Discord).
+    // Sans Discord configuré (en local), elle propose la connexion de test.
+    const next = encodeURIComponent(PROTECTED_PAGES[url.pathname]);
+    return redirect(res, CONFIG.discordClientId ? `/login.html?next=${next}&auto=1` : `/login.html?next=${next}`);
   } else return serveStatic(res, url.pathname);
   handler.catch((e) => { console.error(e); if (!res.headersSent) send(res, 500, { message: 'Erreur serveur.' }); });
 }).listen(CONFIG.port, () => {
