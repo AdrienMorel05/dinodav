@@ -1,7 +1,8 @@
 # Dav Rush : jeu-concours Davidson SI Nord
 
 Nicolas ou Aurore quitte les bureaux de Dav, traverse les rues de Lille
-et court jusqu'au stade Pierre-Mauroy. Connexion Discord et classement : le 1er remporte les places. Aucune dépendance à installer.
+et court jusqu'au stade Pierre-Mauroy : une course de 80 s (bureaux 25 s, Lille 25 s, stade 30 s)
+jusqu'à la ligne d'arrivée, avec une barre de progression en haut de l'écran. Connexion Discord et classement : le 1er remporte les places. Aucune dépendance à installer.
 
 ## Points
 | Objet | Points |
@@ -10,7 +11,7 @@ et court jusqu'au stade Pierre-Mauroy. Connexion Discord et classement : le 1er 
 | Licorne rose, rare (une toutes les 22 à 35 s) : donne aussi le **triple saut pendant 5 s** | 500 |
 | Lettre D (bureaux), A (Lille), V (stade) : une par lieu, au-dessus d'un grand trou, double saut parfait obligatoire | 1 000 |
 | Les trois lettres dans la même partie : « DAV complet » + animation | +3 |
-| Distance | 1 pt tous les 10 px |
+| Distance (s'arrête à la ligne d'arrivée : 5 004 pts pour une course complète) | 1 pt tous les 10 px |
 
 Le serveur recalcule le score à partir des objets ramassés (il ignore le score envoyé par le navigateur)
 et refuse les parties incohérentes. Si tu changes le barème, modifie-le **à deux endroits** :
@@ -22,7 +23,9 @@ et refuse les parties incohérentes. Si tu changes le barème, modifie-le **à d
   Les apparences de Nicolas et Aurore sont dans `LOOKS` (dessinées d'après leurs photos, avec leur accord).
 - `public/game.js` → `GAME_CONFIG` : vitesse, vies, points, fréquence des licornes, durée du bonus triple saut (`unicornBonusSeconds`),
   hauteur des lettres (`letterHeight` : plus c'est haut, plus c'est dur), obstacles de chaque lieu,
-  fond adouci (`backgroundDim`), vitesse du décor (`parallax`), netteté (`hd` : le jeu est dessiné 2 fois plus grand).
+  fond adouci (`backgroundDim`), vitesse du décor (`parallax`), netteté (`hd` : le jeu est dessiné 2 fois plus grand),
+  durée de chaque décor (`stages[].seconds` : reporter le total dans `raceSeconds` de `server.js`),
+  zones de collision (`playerHitbox`, `hitbox`).
 - Remplacer un dessin par une image : `GAME_CONFIG.images`, avec la clé du visuel dans `art.js`.
 
 ## Connexion Discord

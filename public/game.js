@@ -33,12 +33,18 @@ window.GAME_CONFIG = {
   letterHeight: 285,
   letterSwing: 36,
   // Hauteur (px au-dessus du sol) des obstacles hauts : au-dessus d'un saut simple, dans un double saut
-  // (bas de l'obstacle ; le haut du joueur monte à ~208 px en saut simple)
-  highFlyerHeight: [215, 235],
+  // (bas de l'obstacle ; le haut du joueur monte à ~212 px en saut simple)
+  highFlyerHeight: [228, 248],
   // Pas d'obstacle en hauteur avant cette distance (px) : un début de partie tranquille
   highFlyersFrom: 2500,
   // Taille d'affichage du personnage
   playerScale: 1.3,
+  // Zone de collision du joueur (px dans le jeu) : le corps, de la tête aux pieds, sans les mains qui dépassent
+  playerHitbox: [30, 72],
+  // Zones de collision des obstacles, en part de leur dessin (1 = tout le dessin)
+  hitbox: { ground: 0.9, flyer: 0.88, spinning: 0.82 },
+  // Invincibilité après un choc (ms)
+  invincibleMs: 1500,
   // Netteté : le jeu est dessiné X fois plus grand que 960 x 540 (2 = net sur grand écran et téléphone)
   hd: 2,
   // Décor de fond adouci : saturation (-1 = noir et blanc) et luminosité (1 = inchangée)
@@ -46,12 +52,15 @@ window.GAME_CONFIG = {
   // Vitesse de défilement du décor lointain et du décor proche (par rapport au sol)
   parallax: { far: 0.1, near: 0.28 },
 
-  // Décors : distance de départ (px), obstacles au sol, volants bas, volants hauts,
-  // et zone (px) où apparaît la lettre du décor.
+  // Décors, dans l'ordre : durée (secondes de course), obstacles au sol, volants bas, volants hauts,
+  // et zone où apparaît la lettre du décor (en part du décor : 0 = début, 1 = fin).
+  // La course s'arrête à la ligne d'arrivée, à la fin du dernier décor (25 + 25 + 30 = 80 s).
+  // Les distances (px) sont calculées à partir des durées et des vitesses (distanceAt plus bas).
+  // ⚠ Durées ou vitesses changées : reporter les mêmes valeurs dans server.js (anti-triche).
   stages: [
-    { key: 'bureau', from: 0, ground: ['chaise', 'carton', 'cafe'], flyers: ['nerf'], highFlyers: ['avion'], letter: 'D', letterZone: [2600, 6000] },
-    { key: 'ville', from: 7000, ground: ['pave', 'velo', 'cone'], flyers: ['biere', 'welsh'], highFlyers: ['biere', 'welsh'], letter: 'A', letterZone: [9500, 16000] },
-    { key: 'stade', from: 18000, ground: ['plot', 'ballon', 'haie'], flyers: ['ballon-air'], highFlyers: ['ballon-air'], letter: 'V', letterZone: [20500, 27000] },
+    { key: 'bureau', seconds: 25, ground: ['chaise', 'carton', 'cafe'], flyers: ['nerf'], highFlyers: ['avion'], letter: 'D', letterZone: [0.3, 0.8] },
+    { key: 'ville', seconds: 25, ground: ['pave', 'velo', 'cone'], flyers: ['biere', 'welsh'], highFlyers: ['biere', 'welsh'], letter: 'A', letterZone: [0.2, 0.8] },
+    { key: 'stade', seconds: 30, ground: ['plot', 'ballon', 'haie'], flyers: ['ballon-air'], highFlyers: ['ballon-air'], letter: 'V', letterZone: [0.2, 0.75] },
   ],
   images: {},
 };
@@ -59,6 +68,25 @@ window.GAME_CONFIG = {
 (function () {
   const C = window.GAME_CONFIG;
   const T = window.THEME;
+
+  /** Distance parcourue (px) après t secondes de course : la vitesse monte de speedGain par seconde
+   *  jusqu'à speedMax. Même calcul dans server.js. */
+  const distanceAt = (t) => {
+    const tMax = (C.speedMax - C.speedStart) / C.speedGain;
+    const a = Math.min(t, tMax);
+    return C.speedStart * a + (C.speedGain * a * a) / 2 + C.speedMax * Math.max(0, t - tMax);
+  };
+  // Début et fin de chaque décor (px), zone de sa lettre, et ligne d'arrivée
+  let secs = 0;
+  for (const st of C.stages) {
+    st.from = Math.round(distanceAt(secs));
+    secs += st.seconds;
+    st.to = Math.round(distanceAt(secs));
+    st.letterRange = st.letterZone.map((f) => Math.round(st.from + f * (st.to - st.from)));
+  }
+  C.raceSeconds = secs;
+  C.raceDistance = C.stages[C.stages.length - 1].to;
+  const STAGE_SHORT = { bureau: 'Bureaux', ville: 'Lille', stade: 'Stade' };
   const hex = (s) => parseInt(String(s).replace('#', ''), 16);
   const FONT = 'Figtree, system-ui, -apple-system, "Segoe UI", sans-serif';
   const SKIES = {
@@ -158,11 +186,12 @@ window.GAME_CONFIG = {
 
       // ----- Joueur -----
       this.player = this.physics.add.sprite(C.playerX, C.groundY - 80, `${this.char}-run-0`);
-      // Personnage agrandi (il paraissait minuscule face au décor). La zone de collision
-      // est donnée en pixels de l'image d'origine (40 x 70, ici x R en HD) : 17 x 48 → environ 22 x 62
-      // dans le jeu, pieds au même endroit que le dessin.
+      // Personnage agrandi (il paraissait minuscule face au décor). La zone de collision se donne
+      // en pixels de l'image (40 x 70, x R en HD) : on convertit la taille voulue dans le jeu,
+      // centrée sur le personnage, pieds au même endroit que le dessin (bas à 66 px de l'image).
       this.player.setScale(C.playerScale * S);
-      this.player.body.setSize(17 * R, 48 * R).setOffset(11.5 * R, 18 * R);
+      const [hbW, hbH] = C.playerHitbox.map((v) => v / C.playerScale);
+      this.player.body.setSize(hbW * R, hbH * R).setOffset((20 - hbW / 2) * R, (66 - hbH) * R);
       this.player.body.setGravityY(C.gravity);
       this.player.setDepth(10);
 
@@ -194,10 +223,12 @@ window.GAME_CONFIG = {
       this.jumpBufferedAt = -1;
       this.runFrameAt = 0;
       this.over = false;
+      this.finished = false;       // ligne d'arrivée franchie
+      this.finishGate = null;
       this.startedAt = this.time.now;
       this.nextUnicornAt = Phaser.Math.Between(...C.unicornEvery) * 0.6;
       // Position (en distance) de la lettre de chaque décor pour cette partie
-      this.letterAt = Object.fromEntries(C.stages.map((s) => [s.letter, Phaser.Math.Between(...s.letterZone)]));
+      this.letterAt = Object.fromEntries(C.stages.map((s) => [s.letter, Phaser.Math.Between(...s.letterRange)]));
       this.letterSpawned = new Set();
       this.lastRaisedAt = -1e9;    // position (distance) de la dernière plateforme surélevée
       this.lastHighAt = -1e9;      // position (distance) du dernier obstacle haut
@@ -246,6 +277,26 @@ window.GAME_CONFIG = {
         this.letterSlots[letter] = this.add.image(panelCx + (i - 1) * 44, 82, `lettre-${letter}`)
           .setScale(0.62 * S).setDepth(30).setAlpha(0.5).setTint(0xa4a4c4); // lettre pas encore attrapée : grisée mais lisible
       });
+      // Barre de progression : les trois lieux (25 s, 25 s, 30 s), le personnage avance jusqu'au drapeau
+      const bx = 250, bw = 440, by = 22;
+      this.progress = { x: bx, w: bw, y: by };
+      const g = this.add.graphics().setDepth(29);
+      g.fillStyle(0x131033, 0.78).fillRoundedRect(bx - 18, 8, bw + 52, 50, 14);
+      g.fillStyle(0x2c2858, 1).fillRoundedRect(bx, by - 5, bw, 10, 5);
+      this.progressFill = this.add.graphics().setDepth(30);
+      let t = 0;
+      C.stages.forEach(({ key, seconds }, i) => {
+        const a = bx + (t / C.raceSeconds) * bw;
+        t += seconds;
+        const b = bx + (t / C.raceSeconds) * bw;
+        if (i > 0) g.fillStyle(0xffffff, 0.7).fillRect(a - 1, by - 8, 2, 16);
+        this.add.text((a + b) / 2, by + 20, STAGE_SHORT[key], {
+          fontFamily: FONT, fontSize: '13px', fontStyle: '700', color: '#c9c4ea',
+        }).setOrigin(0.5).setDepth(30);
+      });
+      this.add.text(bx + bw + 18, by, '🏁', { fontSize: '20px' }).setOrigin(0.5).setDepth(30);
+      this.progressRunner = this.add.image(bx, by - 2, `${this.char}-run-0`).setScale(0.5 * S).setDepth(31);
+
       this.bonusText = this.add.text(W / 2, 112, '', {
         fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: '#ffffff', stroke: T.colors.primary, strokeThickness: 6,
       }).setOrigin(0.5).setDepth(30);
@@ -268,7 +319,12 @@ window.GAME_CONFIG = {
         else h.setColor('#3a3560').setStroke('#5a5488', 3).setAlpha(0.9);
       });
       const left = Math.ceil(this.bonusUntil - this.elapsed);
-      this.bonusText.setText(left > 0 ? `🦄 Triple saut : ${left} s` : '');
+      this.bonusText.setText(left > 0 && !this.finished ? `🦄 Triple saut : ${left} s` : '');
+      // Avancement : distance parcourue rapportée à la course, ramenée au temps (même échelle que les lieux)
+      const { x, w, y } = this.progress;
+      const frac = Math.min(1, this.finished ? 1 : this.elapsed / C.raceSeconds);
+      this.progressFill.clear().fillStyle(hex(T.colors.primary), 1).fillRoundedRect(x, y - 5, Math.max(10, w * frac), 10, 5);
+      this.progressRunner.x = x + w * frac;
     }
 
     showBanner(text) {
@@ -327,14 +383,14 @@ window.GAME_CONFIG = {
       shadow.body.setAllowGravity(false).setImmovable(true);
       const o = this.addObject(this.obstacles, key, x, C.groundY - h / 2);
       // Zone de collision en pixels de l'image HD (o.width, o.height)
-      o.body.setSize(o.width * 0.78, o.height * 0.85);
+      o.body.setSize(o.width * C.hitbox.ground, o.height * C.hitbox.ground);
       if (key === 'ballon') { o.setData('roll', 90); shadow.setData('extra', 90); }
       return o;
     }
 
     addFlyer(key, x) {
       const f = this.addObject(this.obstacles, key, x, C.groundY - 100);
-      f.body.setSize(f.width * 0.75, f.height * 0.75);
+      f.body.setSize(f.width * C.hitbox.flyer, f.height * C.hitbox.flyer);
       f.setData('wave', Math.random() * Math.PI * 2);
       if (key === 'ballon-air') f.setData('bounce', true);
       if (key === 'nerf') {
@@ -342,7 +398,12 @@ window.GAME_CONFIG = {
         f.setData('wave', undefined).setData('extra', 220);
         f.y = C.groundY - (Math.random() < 0.6 ? 26 : 96);
       }
-      if (key === 'biere' || key === 'welsh') f.setData('spin', Math.random() < 0.5 ? 1 : -1);
+      if (key === 'biere' || key === 'welsh') {
+        f.setData('spin', Math.random() < 0.5 ? 1 : -1);
+        // Il tourne, mais sa zone de collision ne tourne pas : un carré un peu plus petit que le dessin
+        const side = ((f.width + f.height) / 2) * C.hitbox.spinning;
+        f.body.setSize(side, side);
+      }
       return f;
     }
 
@@ -352,7 +413,7 @@ window.GAME_CONFIG = {
       const f = this.addFlyer(key, x);
       const amp = 10;
       // Le bas de l'obstacle (balancement compris) reste au-dessus de la hauteur choisie
-      const y = C.groundY - Phaser.Math.Between(...C.highFlyerHeight) - (f.height * 0.75 * S) / 2 - amp; // demi-hauteur de la zone de collision, dans le jeu
+      const y = C.groundY - Phaser.Math.Between(...C.highFlyerHeight) - f.body.height / 2 - amp; // demi-hauteur de la zone de collision (déjà en px du jeu)
       f.y = y;
       f.setData('bounce', false).setData('baseY', y).setData('amp', amp);
       if (key === 'avion') f.setData('extra', 120); // plane un peu plus vite que le décor
@@ -382,6 +443,13 @@ window.GAME_CONFIG = {
       const worldX = this.distance + (this.edge - C.playerX);
       const stage = this.stageAt(worldX);
 
+      // Dernière ligne droite : sol plat, sans trou ni obstacle, jusqu'après l'arrivée
+      if (C.raceDistance - worldX < 900) {
+        this.addPlatform(this.edge, C.groundY, 1600, true, stage.key);
+        this.edge += 1600;
+        return;
+      }
+
       // Lettre du décor : un trou large, la lettre tout en haut, qui monte et descend
       const L = stage.letter;
       if (!this.letterSpawned.has(L) && worldX >= this.letterAt[L]) {
@@ -401,7 +469,8 @@ window.GAME_CONFIG = {
         return;
       }
 
-      const gap = Math.random() < 0.25 + level * 0.35 ? R(90, 130 + level * 90) : 0;
+      const nearFinish = C.raceDistance - worldX < 2000;
+      const gap = !nearFinish && Math.random() < 0.25 + level * 0.35 ? R(90, 130 + level * 90) : 0;
       if (gap > 0 && Math.random() < 0.6) this.papillonArc(this.edge + gap / 2 - 63, 4, 70);
       const x = this.edge + gap;
       const width = R(500, 900);
@@ -427,6 +496,7 @@ window.GAME_CONFIG = {
         // Obstacles hauts et plateformes surélevées ne se croisent pas : depuis une plateforme,
         // un saut simple monterait jusqu'aux obstacles hauts.
         const at = this.distance + cursor;
+        if (at - C.playerX > C.raceDistance - 700) break; // rien juste avant l'arrivée
         const nearRaised = at - this.lastRaisedAt < 800;
         const nearHigh = at - this.lastHighAt < 800;
         const highAllowed = !nearRaised && at >= C.highFlyersFrom;
@@ -509,7 +579,7 @@ window.GAME_CONFIG = {
     }
 
     togglePause() {
-      if (this.over) return;
+      if (this.over || this.finished) return;
       const paused = !this.physics.world.isPaused;
       if (paused) { this.physics.pause(); this.tweens.pauseAll(); } else { this.physics.resume(); this.tweens.resumeAll(); }
       this.game.events.emit('pause', paused);
@@ -574,6 +644,48 @@ window.GAME_CONFIG = {
       this.tweens.add({ targets: glow, alpha: 0.18, duration: 120, yoyo: true, ease: 'Sine.easeInOut', onComplete: () => glow.destroy() });
     }
 
+    // ================= Arrivée =================
+    /** Arche d'arrivée au damier, posée à x (px à l'écran). */
+    addFinishGate(x) {
+      const gate = this.add.container(x, C.groundY).setDepth(8);
+      const g = this.add.graphics();
+      const top = -250, w = 150, sq = 12;
+      g.setX(-w / 2); // arche centrée sur la ligne : le joueur est dessous au moment de l'arrivée
+      // Ligne au sol (damier) et poteaux
+      for (let cx = 0; cx < w; cx += 8) {
+        for (let cy = 0; cy < 2; cy++) g.fillStyle((cx / 8 + cy) % 2 ? 0x131033 : 0xffffff).fillRect(cx, cy * 4, 8, 4);
+      }
+      for (const px of [0, w]) g.fillStyle(0xe8e6f5).fillRect(px - 4, top, 8, -top).fillStyle(0x131033, 0.35).fillRect(px + 2, top, 2, -top);
+      // Banderole au damier
+      for (let cx = 0; cx < w; cx += sq) {
+        for (let cy = 0; cy < 3; cy++) g.fillStyle((cx / sq + cy) % 2 ? 0x131033 : 0xffffff).fillRect(cx, top + cy * sq, sq, sq);
+      }
+      const label = this.add.text(0, top + 54, 'ARRIVÉE', {
+        fontFamily: FONT, fontSize: '26px', fontStyle: '800', color: '#ffffff', stroke: T.colors.primary, strokeThickness: 7,
+      }).setOrigin(0.5);
+      gate.add([g, label]);
+      return gate;
+    }
+
+    /** Ligne franchie : on fête l'arrivée, le joueur ralentit puis la partie se termine. */
+    finish() {
+      this.finished = true;
+      this.finishRun = 380;        // le joueur continue de trottiner sous l'arche, le décor s'arrête
+      this.invincibleUntil = Infinity;
+      this.bonusUntil = 0;
+      this.showBanner('Arrivé au match !');
+      this.softFlash(0xffe696);
+      for (let i = 0; i < 24; i++) {
+        const b = this.add.image(this.player.x + Phaser.Math.Between(-40, 40), this.player.y, 'papillon').setDepth(36).setScale(0.6 * S);
+        this.tweens.add({
+          targets: b, x: b.x + Phaser.Math.Between(-260, 260), y: b.y - Phaser.Math.Between(120, 320),
+          angle: Phaser.Math.Between(-180, 180), alpha: 0, duration: Phaser.Math.Between(900, 1500), ease: 'Cubic.easeOut', onComplete: () => b.destroy(),
+        });
+      }
+      this.updateHud();
+      this.time.delayedCall(2000, () => this.gameOver());
+    }
+
     hit(obstacle) {
       if (this.time.now < this.invincibleUntil || this.over) return;
       obstacle.destroy();
@@ -581,29 +693,36 @@ window.GAME_CONFIG = {
       this.cameras.main.shake(140, 0.004); // secousse légère
       this.updateHud();
       if (this.lives <= 0) return this.gameOver();
-      this.invincibleUntil = this.time.now + 1500;
-      // Clignotement lent et doux pendant l'invincibilité
-      this.tweens.add({ targets: this.player, alpha: 0.5, duration: 250, yoyo: true, repeat: 2, onComplete: () => this.player.setAlpha(1) });
+      this.invincibleUntil = this.time.now + C.invincibleMs;
+      this.popText(this.player.x, this.player.y - 50, '-1 ♥', '#ff4d8d', 28);
+      // Clignotement lent mais bien marqué pendant toute l'invincibilité (3 battements)
+      const beat = C.invincibleMs / 6;
+      this.tweens.add({ targets: this.player, alpha: 0.25, duration: beat, yoyo: true, repeat: 2, onComplete: () => this.player.setAlpha(1) });
     }
 
     get score() {
       const P = C.points;
-      return Math.floor(this.distance * P.parPixel) + this.counts.papillon * P.papillon + this.counts.licorne * P.licorne
+      return Math.floor(this.raceDone * P.parPixel) + this.counts.papillon * P.papillon + this.counts.licorne * P.licorne
         + this.letters.size * P.lettre + (this.davComplete ? P.davComplet : 0);
     }
 
+    /** Distance comptée pour le score : s'arrête à la ligne d'arrivée. */
+    get raceDone() { return Math.min(this.distance, C.raceDistance); }
+
     gameOver() {
+      if (this.over) return;
       this.over = true;
       this.physics.pause();
-      this.player.setTint(0x888888);
+      if (!this.finished) this.player.setTint(0x888888);
       this.game.events.emit('gameover', {
+        finished: this.finished,
         score: this.score,
-        distance: Math.floor(this.distance),
+        distance: Math.floor(this.raceDone),
         papillons: this.counts.papillon,
         licornes: this.counts.licorne,
         letters: [...this.letters].join(''),
         davComplete: this.davComplete,
-        stage: this.stage.key,
+        stage: this.finished ? 'arrivee' : this.stage.key,
         durationMs: Math.round(this.time.now - this.startedAt),
       });
     }
@@ -614,9 +733,16 @@ window.GAME_CONFIG = {
       const dt = Math.min(deltaMs, 50) / 1000;
       this.elapsed += dt;
 
-      this.speed = Math.min(C.speedMax, this.speed + C.speedGain * dt);
+      // Après l'arrivée, le décor s'arrête juste après la ligne (l'arche reste à l'écran)
+      this.speed = this.finished ? Math.max(0, this.speed - 4000 * dt) : Math.min(C.speedMax, this.speed + C.speedGain * dt);
       this.distance += this.speed * dt;
       this.edge -= this.speed * dt;
+
+      // Arche d'arrivée : apparaît au bord droit, puis défile avec le sol
+      const toFinish = C.raceDistance - this.distance;
+      if (!this.finishGate && toFinish < C.width) this.finishGate = this.addFinishGate(C.playerX + toFinish);
+      if (this.finishGate) this.finishGate.x = C.playerX + toFinish;
+      if (!this.finished && toFinish <= 0) this.finish();
 
       const next = C.stages[this.stageIndex + 1];
       if (next && this.distance >= next.from) {
@@ -680,7 +806,12 @@ window.GAME_CONFIG = {
 
       // Joueur : position fixe, animation de course
       const body = this.player.body;
-      this.player.x = C.playerX;
+      if (this.finished) {
+        this.player.x += this.finishRun * dt;
+        this.finishRun = Math.max(0, this.finishRun - 190 * dt);
+      } else {
+        this.player.x = C.playerX;
+      }
       body.setVelocityX(0);
       const grounded = this.isGrounded();
       if (grounded) {
@@ -688,7 +819,7 @@ window.GAME_CONFIG = {
         this.jumpsLeft = this.maxJumps;
         this.groundReady = true;
         if (time - this.jumpBufferedAt < 120) this.tryJump();
-        if (time - this.runFrameAt > 36000 / this.speed) {
+        if (time - this.runFrameAt > 36000 / Math.max(this.speed, this.finishRun * 2 || 0)) {
           this.runFrameAt = time;
           this.player.setTexture(this.player.texture.key.endsWith('run-0') ? `${this.char}-run-1` : `${this.char}-run-0`);
         }

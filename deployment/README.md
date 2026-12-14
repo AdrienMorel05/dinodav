@@ -143,3 +143,14 @@ Le volume est conservé même après `helm uninstall` (`helm.sh/resource-policy:
 ```bash
 kubectl -n dav-rush cp $(kubectl -n dav-rush get pod -l app=dav-rush -o name | cut -d/ -f2):/data/db.json ./db-backup.json
 ```
+
+## Remettre le classement à zéro
+
+Sauvegarde d'abord (commande ci-dessus), puis vide le fichier et redémarre le pod
+(le serveur garde le classement en mémoire : sans redémarrage, il réécrirait l'ancien) :
+
+```bash
+POD=$(kubectl -n dav-rush get pod -l app=dav-rush -o name | cut -d/ -f2)
+kubectl -n dav-rush exec "$POD" -- sh -c 'echo "{\"games\":{},\"players\":{}}" > /data/db.json'
+kubectl -n dav-rush rollout restart deployment dav-rush
+```

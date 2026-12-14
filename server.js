@@ -39,8 +39,11 @@ const CONFIG = {
   endsAt: env.ENDS_AT || '2099-12-31T23:59:59',
   // Barème (identique à GAME_CONFIG.points dans public/game.js)
   points: { papillon: 100, licorne: 500, lettre: 1000, davComplet: 3, parPixel: 0.1 },
-  // Anti-triche : limites physiques du jeu
+  // Anti-triche : limites physiques du jeu (identiques à GAME_CONFIG dans public/game.js)
+  speedStart: 320,
+  speedGain: 9,
   speedMax: 760,
+  raceSeconds: 25 + 25 + 30, // durée des trois décors : la course s'arrête à la ligne d'arrivée
   papillonSpacing: 40,
   unicornMinGap: 20,
   gameTtlMs: 30 * 60 * 1000,
@@ -245,6 +248,13 @@ async function discordCallback(req, res, url) {
 }
 
 // ---------- Score ----------
+/** Longueur de la course (px) : même calcul que distanceAt dans public/game.js. */
+const RACE_DISTANCE = (() => {
+  const { speedStart: v0, speedGain: g, speedMax: vMax, raceSeconds: t } = CONFIG;
+  const a = Math.min(t, (vMax - v0) / g);
+  return Math.round(v0 * a + (g * a * a) / 2 + vMax * Math.max(0, t - a));
+})();
+
 /** Recalcule le score à partir des objets ramassés et vérifie qu'ils sont plausibles. */
 function computeScore(body, elapsedSec) {
   const int = (v) => Math.floor(Number(v));
@@ -254,6 +264,7 @@ function computeScore(body, elapsedSec) {
   if (!/^(?!.*(.).*\1)[DAV]{0,3}$/.test(letters)) return { error: 'Partie invalide.' };
   const refused = { error: 'Score refusé.' };
   if (distance > elapsedSec * CONFIG.speedMax * 1.05 + 500) return refused;
+  if (distance > RACE_DISTANCE + 50) return refused; // personne ne va plus loin que la ligne d'arrivée
   if (papillons > distance / CONFIG.papillonSpacing + 10) return refused;
   if (licornes > elapsedSec / CONFIG.unicornMinGap + 1) return refused;
   const P = CONFIG.points;

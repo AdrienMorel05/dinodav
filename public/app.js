@@ -1,7 +1,7 @@
 // Navigation entre écrans, connexion Discord et appels à l'API de classement.
 (function () {
   const $ = (s) => document.querySelector(s);
-  const STAGE_LABELS = { bureau: 'Resté aux bureaux de Dav', ville: 'Perdu dans les rues de Lille', stade: 'Arrivé à Pierre-Mauroy' };
+  const STAGE_LABELS = { bureau: 'Resté aux bureaux de Dav', ville: 'Perdu dans les rues de Lille', stade: 'Arrêté au stade, si près du match', arrivee: 'Arrivé à Pierre-Mauroy, à temps pour le match' };
   const PERSO_KEY = 'concours:perso';
   let me = null;           // joueur connecté (ou null)
   let game = null;
@@ -195,7 +195,7 @@
   let resumeAfterCancel = false;
   function askRestart() {
     const s = scene();
-    if (!s || s.over || !$('#restart-confirm').hidden) return;
+    if (!s || s.over || s.finished || !$('#restart-confirm').hidden) return;
     resumeAfterCancel = !s.physics.world.isPaused;
     if (resumeAfterCancel) s.togglePause();
     $('#pause').hidden = true;
@@ -235,6 +235,7 @@
 
   async function endGame(result) {
     show('end');
+    $('#end-title').textContent = result.finished ? 'Arrivé au match ! 🏁' : 'Partie terminée';
     $('#end-score').textContent = result.score.toLocaleString('fr-FR');
     const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
     $('#end-detail').textContent = [
