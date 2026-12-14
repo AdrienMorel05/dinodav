@@ -37,9 +37,11 @@ window.GAME_CONFIG = {
   highFlyerHeight: [228, 248],
   // Pas d'obstacle en hauteur avant cette distance (px) : un début de partie tranquille
   highFlyersFrom: 2500,
-  // Hauteur (px au-dessus du sol) des plateformes surélevées : au-dessus d'un saut simple
-  // (les pieds montent à 146 px), il faut un double saut
-  raisedPlatformHeight: 155,
+  // Hauteur (px au-dessus du sol) des plateformes surélevées : on y monte en un saut simple
+  // (pieds à 146 px en gardant la touche, 70 px sur un tap très bref), et on passe dessous en courant
+  raisedPlatformHeight: 100,
+  // Coup de pouce : un saut dont les pieds arrivent jusqu'à X px sous le bord d'une plateforme y monte quand même
+  ledgeAssist: 34,
   // Taille d'affichage du personnage
   playerScale: 1.3,
   // Zone de collision du joueur (px dans le jeu) : le corps, de la tête aux pieds, sans les mains qui dépassent
@@ -379,13 +381,15 @@ window.GAME_CONFIG = {
 
     // ================= Parcours =================
     addPlatform(x, y, width, isGround, stageKey) {
-      const p = this.add.tileSprite(x, y, width, isGround ? C.height - y : 26, `ground-${stageKey}`).setOrigin(0, 0).setTileScale(S);
+      const p = this.add.tileSprite(x, y, width, isGround ? C.height - y : 18, `ground-${stageKey}`).setOrigin(0, 0).setTileScale(S);
       this.platforms.add(p);
       p.body.setAllowGravity(false).setImmovable(true);
       p.body.checkCollision.down = false;
       // Plateforme surélevée : zone de contact plus épaisse que le dessin, pour qu'une chute rapide
       // sur une image lente ne la traverse pas
-      if (!isGround) p.body.setSize(width, 48, false);
+      // (26 px : le joueur, 72 px de haut, passe toujours dessous en courant)
+      if (!isGround) p.body.setSize(width, 26, false);
+      p.setData('raised', !isGround);
       p.body.checkCollision.left = false;
       p.body.checkCollision.right = false;
       return p;
@@ -903,8 +907,22 @@ window.GAME_CONFIG = {
       // ce qui fait descendre le joueur de g·dt²/2 de trop à chaque image, d'autant plus que l'écran est lent
       // (saut simple : 139 px à 60 Hz, 143 px à 144 Hz). On corrige pour suivre la vraie trajectoire (146 px).
       if (this.platformContactAt !== this.time.now && body.velocity.y < 1300) this.player.y -= 0.5 * C.gravity * dt * dt;
+      // Coup de pouce : un saut qui plafonne juste sous le bord d'une plateforme surélevée reçoit une petite
+      // impulsion pour passer le bord, puis s'y pose normalement (une fois par saut)
+      if (!this.ledgeBoosted && !this.isGrounded() && Math.abs(body.velocity.y) < 220) {
+        for (const p of this.platforms.getChildren()) {
+          if (!p.getData('raised') || body.right <= p.x || body.left >= p.x + p.width) continue;
+          const below = body.bottom - p.y;
+          if (below > 0 && below <= C.ledgeAssist) {
+            body.setVelocityY(-Math.sqrt(2 * C.gravity * (below + 6)));
+            this.ledgeBoosted = true;
+            break;
+          }
+        }
+      }
       const grounded = this.isGrounded();
       if (grounded) {
+        this.ledgeBoosted = false;
         this.lastGroundedAt = time;
         this.jumpsLeft = this.maxJumps;
         this.groundReady = true;
