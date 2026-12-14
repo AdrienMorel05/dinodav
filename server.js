@@ -16,6 +16,9 @@ const PROD = env.NODE_ENV === 'production';
 const CONFIG = {
   port: Number(env.PORT) || 3000,
   dataDir: env.DATA_DIR || path.join(__dirname, 'data'),
+  // Saison du classement : changer cette valeur (ou la variable SEASON) remet le classement à zéro
+  // au démarrage suivant. L'ancien classement est gardé sur le volume : db-archive-<saison>-<date>.json.
+  season: env.SEASON || 'course-80s',
 
   // Session
   jwtSecret: env.JWT_SECRET || '',
@@ -70,12 +73,20 @@ const safeNext = (p) => (Object.values(PROTECTED_PAGES).includes(p) ? p : '/');
 
 // ---------- Stockage (fichier JSON, sur un volume persistant en production) ----------
 function loadDb() {
+  const empty = { season: CONFIG.season, games: {}, players: {} };
+  let d;
   try {
-    const d = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    return { games: {}, players: {}, ...d };
+    d = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
   } catch {
-    return { games: {}, players: {} };
+    return empty; // pas encore de classement
   }
+  if (d.season === CONFIG.season) return { ...empty, ...d };
+  // Nouvelle saison : on archive l'ancien classement à côté, puis on repart de zéro
+  const archive = path.join(CONFIG.dataDir, `db-archive-${d.season || 'avant'}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  fs.copyFileSync(DB_FILE, archive);
+  fs.writeFileSync(DB_FILE, JSON.stringify(empty, null, 2));
+  console.log(`Nouvelle saison « ${CONFIG.season} » : classement remis à zéro (ancien classement : ${path.basename(archive)}).`);
+  return empty;
 }
 let db = loadDb();
 let saveTimer = null;

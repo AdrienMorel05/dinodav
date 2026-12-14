@@ -38,6 +38,10 @@
     'run-0': { legL: -30, legR: 26, armL: 32, armR: -34 },
     'run-1': { legL: 26, legR: -30, armL: -34, armR: 32 },
     jump: { legL: -42, legR: 18, armL: -150, armR: -120 },
+    // Course de sprint (au stade, quand ça va vite) : buste penché en avant, bras tendus en arrière
+    // (armsBehind : les deux bras passent derrière le buste ; shift : tout le dessin décalé vers l'arrière pour que la tête penchée reste dans le cadre)
+    'dash-0': { legL: -31, legR: 26, armL: 66, armR: 76, lean: 21, shift: -2, armsBehind: true },
+    'dash-1': { legL: 26, legR: -31, armL: 66, armR: 76, lean: 21, shift: -2, armsBehind: true },
   };
 
   function hair(l) {
@@ -99,22 +103,24 @@
       ${l.earrings ? `<circle cx="-12.4" cy="-75" r="1.1" fill="#d8b25a"/><circle cx="12.4" cy="-75" r="1.1" fill="#d8b25a"/>` : ''}
       ${l.hairStyle === 'carre' ? `<circle cx="-7.2" cy="-77.8" r="2" fill="${ROSE}" opacity=".3"/><circle cx="7.2" cy="-77.8" r="2" fill="${ROSE}" opacity=".3"/>` : ''}`;
     const ax = 11 * sx;
+    // Haut du corps : remonté pour les jambes longues, et penché en avant (pivot aux hanches) si la pose le demande
+    const upper = `rotate(${p.lean || 0} 0 ${-42 - dy}) translate(0 ${-dy})`;
     const body = `
-      <g transform="translate(0 ${-dy})">${h.back}</g>
+      <g transform="${upper}">${h.back}</g>
       ${leg(-legX, p.legL)}
-      <g transform="translate(0 ${-dy})">${arm(-ax, p.armL)}</g>
+      <g transform="${upper}">${arm(-ax, p.armL)}${p.armsBehind ? arm(ax, p.armR) : ''}</g>
       ${leg(legX, p.legR)}
-      <g transform="translate(0 ${-dy})">
+      <g transform="${upper}">
       <rect x="${-11 * sx}" y="-46" width="${22 * sx}" height="8" rx="2.5" fill="${l.pants}"/>
       <g transform="scale(${sx} 1)">${torso}</g>
-      ${arm(ax, p.armR)}
+      ${p.armsBehind ? '' : arm(ax, p.armR)}
       <rect x="-3.5" y="-74" width="7" height="6" fill="${l.skin}"/>
       ${l.hairStyle === 'carre' ? '' : `<ellipse cx="-12.4" cy="-81" rx="2.4" ry="3.4" fill="${l.skin}"/><ellipse cx="12.4" cy="-81" rx="2.4" ry="3.4" fill="${l.skin}"/>`}
       <circle cx="0" cy="-82" r="12.5" fill="${l.skin}"/>
       ${h.front}
       ${face}
       </g>`;
-    return svg(40, 70, '-34 -112 68 119', body);
+    return svg(40, 70, '-34 -112 68 119', p.shift ? `<g transform="translate(${p.shift} 0)">${body}</g>` : body);
   }
 
   /* ================= Objets à ramasser ================= */

@@ -23,7 +23,7 @@ et refuse les parties incohérentes. Si tu changes le barème, modifie-le **à d
   Les apparences de Nicolas et Aurore sont dans `LOOKS` (dessinées d'après leurs photos, avec leur accord).
 - `public/game.js` → `GAME_CONFIG` : vitesse, vies, points, fréquence des licornes, durée du bonus triple saut (`unicornBonusSeconds`),
   hauteur des lettres (`letterHeight` : plus c'est haut, plus c'est dur), obstacles de chaque lieu,
-  fond adouci (`backgroundDim`), vitesse du décor (`parallax`), netteté (`hd` : le jeu est dessiné 2 fois plus grand),
+  fond adouci (`backgroundDim`), muret sous le décor proche (`backWall`), vitesse du décor (`parallax`), netteté (`hd` : le jeu est dessiné 2 fois plus grand),
   durée de chaque décor (`stages[].seconds` : reporter le total dans `raceSeconds` de `server.js`),
   zones de collision (`playerHitbox`, `hitbox`).
 - Remplacer un dessin par une image : `GAME_CONFIG.images`, avec la clé du visuel dans `art.js`.

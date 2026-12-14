@@ -48,7 +48,10 @@ window.GAME_CONFIG = {
   // Netteté : le jeu est dessiné X fois plus grand que 960 x 540 (2 = net sur grand écran et téléphone)
   hd: 2,
   // Décor de fond adouci : saturation (-1 = noir et blanc) et luminosité (1 = inchangée)
-  backgroundDim: { saturate: -0.5, brightness: 0.65 },
+  // (le décor proche, juste derrière le joueur, un peu plus sombre encore)
+  backgroundDim: { saturate: -0.5, brightness: 0.65, nearBrightness: 0.55 },
+  // Muret entre le sol et le décor proche : hauteur (px) et couleur pour chaque lieu
+  backWall: { height: 16, colors: { bureau: 0x3a3450, ville: 0x3d2f4a, stade: 0x1d1a33 } },
   // Vitesse de défilement du décor lointain et du décor proche (par rapport au sol)
   parallax: { far: 0.1, near: 0.28 },
 
@@ -160,15 +163,21 @@ window.GAME_CONFIG = {
         }
         const farH = this.texH(`far-${key}`);
         const far = this.add.tileSprite(0, C.groundY - farH, W, farH, `far-${key}`).setOrigin(0, 0).setTileScale(S);
-        const near = this.add.tileSprite(0, C.groundY - 160, W, 160, `near-${key}`).setOrigin(0, 0).setTileScale(S);
-        this.layers[key] = [sky, far, near];
+        // Décor proche posé sur un muret, et non sur le sol : il défile moins vite que le sol,
+        // et des meubles « posés » sur un sol qui file à une autre vitesse brouillent la vue.
+        const lift = C.backWall.height;
+        const near = this.add.tileSprite(0, C.groundY - 160 - lift, W, 160, `near-${key}`).setOrigin(0, 0).setTileScale(S);
+        const wall = this.add.graphics()
+          .fillStyle(C.backWall.colors[key], 1).fillRect(0, C.groundY - lift, W, lift)
+          .fillStyle(0xffffff, 0.12).fillRect(0, C.groundY - lift, W, 2); // arête claire du muret
+        this.layers[key] = [sky, far, near, wall];
         // Décor adouci (moins de couleurs, plus sombre) pour que joueur, papillons et obstacles ressortent
-        const { saturate, brightness } = C.backgroundDim;
+        const { saturate, brightness, nearBrightness } = C.backgroundDim;
         for (const layer of [sky, far, near]) {
           if (!layer.postFX) continue; // rendu sans WebGL : décor laissé tel quel
           const cm = layer.postFX.addColorMatrix();
           cm.saturate(saturate);
-          cm.brightness(brightness, true);
+          cm.brightness(layer === near ? nearBrightness : brightness, true);
         }
       }
       // Fond sombre visible dans les trous
@@ -193,6 +202,7 @@ window.GAME_CONFIG = {
       const [hbW, hbH] = C.playerHitbox.map((v) => v / C.playerScale);
       this.player.body.setSize(hbW * R, hbH * R).setOffset((20 - hbW / 2) * R, (66 - hbH) * R);
       this.player.body.setGravityY(C.gravity);
+      this.player.body.setMaxVelocityY(1300); // chute plafonnée : pas de traversée de plateforme sur une image lente
       this.player.setDepth(10);
 
       // Contact réel avec le sol ou une plateforme. On ne se fie pas à body.touching :
@@ -364,6 +374,9 @@ window.GAME_CONFIG = {
       this.platforms.add(p);
       p.body.setAllowGravity(false).setImmovable(true);
       p.body.checkCollision.down = false;
+      // Plateforme surélevée : zone de contact plus épaisse que le dessin, pour qu'une chute rapide
+      // sur une image lente ne la traverse pas
+      if (!isGround) p.body.setSize(width, 48, false);
       p.body.checkCollision.left = false;
       p.body.checkCollision.right = false;
       return p;
@@ -730,7 +743,8 @@ window.GAME_CONFIG = {
     // ================= Boucle =================
     update(time, deltaMs) {
       if (this.over || this.physics.world.isPaused) return;
-      const dt = Math.min(deltaMs, 50) / 1000;
+      // Même durée que la physique : le décor et le sol avancent ensemble
+      const dt = deltaMs / 1000;
       this.elapsed += dt;
 
       // Après l'arrivée, le décor s'arrête juste après la ligne (l'arche reste à l'écran)
@@ -821,7 +835,9 @@ window.GAME_CONFIG = {
         if (time - this.jumpBufferedAt < 120) this.tryJump();
         if (time - this.runFrameAt > 36000 / Math.max(this.speed, this.finishRun * 2 || 0)) {
           this.runFrameAt = time;
-          this.player.setTexture(this.player.texture.key.endsWith('run-0') ? `${this.char}-run-1` : `${this.char}-run-0`);
+          // Au stade, ça va vite : course de sprint, buste penché et bras en arrière (après l'arrivée : course normale)
+          const gait = this.stage.key === 'stade' && !this.finished ? 'dash' : 'run';
+          this.player.setTexture(this.player.texture.key.endsWith(`${gait}-0`) ? `${this.char}-${gait}-1` : `${this.char}-${gait}-0`);
         }
       } else {
         this.player.setTexture(`${this.char}-jump`);
@@ -840,13 +856,17 @@ window.GAME_CONFIG = {
     const art = await window.loadGameArt();
     if (document.fonts) await Promise.race([document.fonts.load(`800 20px Figtree`), new Promise((r) => setTimeout(r, 1500))]);
     const game = new Phaser.Game({
+      // Défilement régulier : chaque image avance du temps réellement écoulé (pas d'une moyenne qui masque
+      // les images sautées), et la physique avance d'autant à chaque image, quelle que soit la fréquence
+      // de l'écran (60, 120, 144 Hz…). Un pas fixe faisait avancer le décor de 0 ou 2 pas selon l'image.
+      fps: { smoothStep: false },
       type: Phaser.AUTO,
       parent,
       // Canevas R fois plus grand (netteté) ; la caméra garde le monde en 960 x 540
       width: C.width * R,
       height: C.height * R,
       backgroundColor: T.colors.dark,
-      physics: { default: 'arcade', arcade: { debug: false } },
+      physics: { default: 'arcade', arcade: { debug: false, fixedStep: false } },
       scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.NO_CENTER }, // centrage en CSS (#game en flex)
       callbacks: { preBoot: (g) => g.registry.set('art', art) },
       scene: RunnerScene,

@@ -146,11 +146,15 @@ kubectl -n dav-rush cp $(kubectl -n dav-rush get pod -l app=dav-rush -o name | c
 
 ## Remettre le classement à zéro
 
-Sauvegarde d'abord (commande ci-dessus), puis vide le fichier et redémarre le pod
-(le serveur garde le classement en mémoire : sans redémarrage, il réécrirait l'ancien) :
+Le plus simple : changer la saison dans `server.js` (`CONFIG.season`, ou la variable d'environnement `SEASON`),
+pousser, puis redéployer. Au démarrage, le serveur voit que la saison a changé : il copie l'ancien
+classement dans `/data/db-archive-<ancienne saison>-<date>.json` et repart de zéro.
+Un simple redéploiement, sans changer la saison, garde le classement.
+
+À la main, avec kubectl (sauvegarde d'abord, commande ci-dessus) :
 
 ```bash
 POD=$(kubectl -n dav-rush get pod -l app=dav-rush -o name | cut -d/ -f2)
-kubectl -n dav-rush exec "$POD" -- sh -c 'echo "{\"games\":{},\"players\":{}}" > /data/db.json'
+kubectl -n dav-rush exec "$POD" -- sh -c 'echo "{}" > /data/db.json'
 kubectl -n dav-rush rollout restart deployment dav-rush
 ```
