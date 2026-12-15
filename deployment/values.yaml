@@ -7,8 +7,8 @@ app:
   jwt_expires_minutes: 720
   # IDs Discord ayant accès à /admin.html (tirage au sort), séparés par des virgules. À REMPLIR.
   admin_discord_ids: ""
-  # Optionnel : ID du serveur Discord de l'entreprise (vide = tout compte Discord peut jouer)
-  discord_guild_id: ""
+  # ID du serveur Discord « D1 - DAV SI NORD » : seuls ses membres peuvent jouer (vide = tout compte Discord)
+  discord_guild_id: "844926997217804289"
   # Fin du concours (heure de Paris), au-delà les parties sont refusées
   ends_at: "2026-12-22T14:00:00+01:00"
   image:
