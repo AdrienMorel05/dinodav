@@ -18,7 +18,7 @@ const CONFIG = {
   dataDir: env.DATA_DIR || path.join(__dirname, 'data'),
   // Saison du classement : changer cette valeur (ou la variable SEASON) remet le classement à zéro
   // au démarrage suivant. L'ancien classement est gardé sur le volume : db-archive-<saison>-<date>.json.
-  season: env.SEASON || 'course-80s-v4',
+  season: env.SEASON || 'concours-final',
 
   // Session
   jwtSecret: env.JWT_SECRET || '',
