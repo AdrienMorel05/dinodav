@@ -29,6 +29,9 @@ window.GAME_CONFIG = {
   // (invincible : les obstacles ne font plus perdre de cœur ; les trous restent mortels)
   unicornBonusSeconds: 5,
   unicornBonus: { nicolas: 'triple', aurore: 'invincible' },
+  // Easter egg : 1 partie sur N est une « run licorne » (licornes à la place des papillons).
+  // Son score n'est jamais envoyé au serveur : la seule récompense, c'est de l'avoir jouée.
+  licorneRunOdds: 4096,
 
   // Hauteur (px au-dessus du sol) des lettres D-A-V et amplitude de leur va-et-vient.
   // Plus c'est haut, plus il faut un double saut parfait.
@@ -245,6 +248,7 @@ window.GAME_CONFIG = {
       this.distance = 0;
       this.elapsed = 0;
       this.counts = { papillon: 0, licorne: 0 };
+      this.licorneRun = Math.random() < 1 / C.licorneRunOdds;
       this.letters = new Set();
       this.davComplete = false;
       this.lives = C.lives;
@@ -273,7 +277,7 @@ window.GAME_CONFIG = {
       this.edge = W + 400;
 
       this.createHud();
-      this.showBanner(T.stageBanners.bureau);
+      this.showBanner(this.licorneRun ? '🦄 Run licorne ! 🦄\n1 chance sur ' + C.licorneRunOdds.toLocaleString('fr-FR') : T.stageBanners.bureau);
 
       // ----- Commandes -----
       const kb = this.input.keyboard;
@@ -477,6 +481,12 @@ window.GAME_CONFIG = {
     }
 
     addPapillon(x, y) {
+      if (this.licorneRun) {
+        // Run licorne : une licorne immobile, à la taille d'un papillon, à sa place
+        const u = this.addObject(this.pickups, 'licorne', x, y).setScale(S * 0.62);
+        u.setData('kind', 'licorne').setData('still', true);
+        return u;
+      }
       const p = this.addObject(this.pickups, 'papillon', x, y);
       p.setData('kind', 'papillon').setData('phase', Math.random() * 6);
       return p;
@@ -664,19 +674,21 @@ window.GAME_CONFIG = {
         this.tweens.add({ targets: this.papText, scale: 1.3, duration: 70, yoyo: true });
       } else if (kind === 'licorne') {
         this.counts.licorne += 1;
-        this.popText(x, y, `+${C.points.licorne}`, T.colors.pink, 32);
+        // Run licorne : ni texte ni lueur à chaque licorne (des centaines en 80 s, effet stroboscope)
+        if (this.licorneRun) this.tweens.add({ targets: this.uniText, scale: 1.3, duration: 70, yoyo: true });
+        else this.popText(x, y, `+${C.points.licorne}`, T.colors.pink, 32);
         const hadBonus = this.hasBonus;
         this.bonusUntil = this.elapsed + C.unicornBonusSeconds;
         if (this.bonusKind === 'invincible') {
           if (!hadBonus) this.showBanner('Invincible !');
-          this.softFlash(0xffe696);
+          if (!this.licorneRun) this.softFlash(0xffe696);
           return this.updateHud();
         }
         if (!hadBonus) {
           this.jumpsLeft = Math.min(3, this.jumpsLeft + 1); // utilisable tout de suite, même en l'air
           this.showBanner('Triple saut !');
         }
-        this.softFlash(0xffb4dc);
+        if (!this.licorneRun) this.softFlash(0xffb4dc);
       } else if (kind === 'lettre') {
         const L = letter;
         this.letters.add(L);
@@ -850,6 +862,7 @@ window.GAME_CONFIG = {
         licornes: this.counts.licorne,
         letters: [...this.letters].join(''),
         davComplete: this.davComplete,
+        licorneRun: this.licorneRun,
         stage: this.finished ? 'arrivee' : this.stage.key,
         durationMs: Math.round(this.time.now - this.startedAt),
       });
@@ -913,7 +926,7 @@ window.GAME_CONFIG = {
         const kind = p.getData('kind');
         // Papillons immobiles (le battement d'ailes compliquait la lecture du parcours)
         if (kind === 'papillon') continue;
-        else if (kind === 'licorne') p.y = C.groundY - 170 + Math.sin(time / 260 + ph) * 55;
+        else if (kind === 'licorne' && !p.getData('still')) p.y = C.groundY - 170 + Math.sin(time / 260 + ph) * 55;
         else if (kind === 'lettre') {
           p.y = C.groundY - C.letterHeight + Math.sin(time / 230 + ph) * C.letterSwing;
           p.setScale((1 + Math.sin(time / 90) * 0.06) * S);

@@ -16,9 +16,18 @@ const PROD = env.NODE_ENV === 'production';
 const CONFIG = {
   port: Number(env.PORT) || 3000,
   dataDir: env.DATA_DIR || path.join(__dirname, 'data'),
-  // Saison du classement : changer cette valeur (ou la variable SEASON) remet le classement à zéro
-  // au démarrage suivant. L'ancien classement est gardé sur le volume : db-archive-<saison>-<date>.json.
+  // Nom de la saison, gardé pour mémoire. Il ne remet plus le classement à zéro : un redéploiement
+  // conserve toujours les scores.
   season: env.SEASON || 'concours-final-2',
+
+  // Corrections du classement, appliquées une seule fois au démarrage (retenues dans db.corrections).
+  // « who » = pseudo ou nom Discord exact (majuscules et accents ignorés) ; ignorée si aucun ou plusieurs joueurs correspondent.
+  //   hide : retire le joueur du classement ; best : remet son meilleur score à cette valeur.
+  corrections: [
+    { id: 'retirer-davmom-admin', who: 'Davmom-admin', hide: true },
+    { id: 'benoit-12', who: 'Benoit', best: 12 },
+    { id: 'maxence-55204', who: 'Maxence', best: 55204 },
+  ],
 
   // Session
   jwtSecret: env.JWT_SECRET || '',
@@ -52,6 +61,8 @@ const CONFIG = {
   raceSeconds: 25 + 25 + 30, // durée des trois décors : la course s'arrête à la ligne d'arrivée
   papillonSpacing: 40,
   unicornMinGap: 20,
+  // Papillons ramassables au plus sur une course complète (≈ 540 mesurés sur un parcours parfait)
+  maxPapillons: 650,
   gameTtlMs: 30 * 60 * 1000,
   pageSize: 20,
 };
@@ -83,15 +94,43 @@ function loadDb() {
   } catch {
     return empty; // pas encore de classement
   }
-  if (d.season === CONFIG.season) return { ...empty, ...d };
-  // Nouvelle saison : on archive l'ancien classement à côté, puis on repart de zéro
-  const archive = path.join(CONFIG.dataDir, `db-archive-${d.season || 'avant'}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-  fs.copyFileSync(DB_FILE, archive);
-  fs.writeFileSync(DB_FILE, JSON.stringify(empty, null, 2));
-  console.log(`Nouvelle saison « ${CONFIG.season} » : classement remis à zéro (ancien classement : ${path.basename(archive)}).`);
-  return empty;
+  // Le classement n'est jamais remis à zéro ici, même si le nom de saison a changé
+  return { ...empty, ...d, season: d.season || CONFIG.season };
 }
 let db = loadDb();
+
+/** Applique une seule fois les corrections de CONFIG.corrections (copie de sauvegarde avant la première). */
+function applyCorrections() {
+  db.corrections = db.corrections || {};
+  const todo = CONFIG.corrections.filter((c) => !db.corrections[c.id]);
+  if (!todo.length) return;
+  let backedUp = false;
+  for (const c of todo) {
+    const norm = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    const who = norm(c.who);
+    const found = Object.values(db.players).filter((p) => [p.name, p.username].some((n) => norm(n) === who));
+    if (found.length !== 1) {
+      console.log(`Correction « ${c.id} » ignorée : ${found.length} joueur(s) nommé(s) « ${c.who} ».`);
+      continue;
+    }
+    if (!backedUp && fs.existsSync(DB_FILE)) {
+      fs.copyFileSync(DB_FILE, path.join(CONFIG.dataDir, `db-avant-corrections-${new Date().toISOString().replace(/[:.]/g, '-')}.json`));
+      backedUp = true;
+    }
+    const p = found[0];
+    const before = { best: p.best, hidden: !!p.hidden };
+    if (c.hide) p.hidden = true;
+    if (c.best !== undefined) {
+      p.best = c.best;
+      // Date de la partie qui avait fait ce score (départage des ex aequo), sinon on garde l'ancienne
+      const g = Object.values(db.games).find((x) => x.player === p.discordId && x.score === c.best && x.finishedAt);
+      if (g) p.bestAt = g.finishedAt;
+    }
+    db.corrections[c.id] = { at: new Date().toISOString(), player: p.discordId, before };
+    console.log(`Correction « ${c.id} » appliquée à ${p.name} (${p.username}).`);
+  }
+  saveDb();
+}
 let saveTimer = null;
 function saveDb() {
   clearTimeout(saveTimer);
@@ -101,6 +140,7 @@ function saveDb() {
     fs.renameSync(DB_FILE + '.tmp', DB_FILE);
   }, 200);
 }
+applyCorrections();
 
 // ---------- Utilitaires HTTP ----------
 const endsAtMs = () => new Date(CONFIG.endsAt).getTime();
@@ -280,8 +320,10 @@ function computeScore(body, elapsedSec) {
   const refused = { error: 'Score refusé.' };
   if (distance > elapsedSec * CONFIG.speedMax * 1.05 + 500) return refused;
   if (distance > RACE_DISTANCE + 50) return refused; // personne ne va plus loin que la ligne d'arrivée
-  if (papillons > distance / CONFIG.papillonSpacing + 10) return refused;
-  if (licornes > elapsedSec / CONFIG.unicornMinGap + 1) return refused;
+  if (papillons > distance / CONFIG.papillonSpacing + 10 || papillons > CONFIG.maxPapillons) return refused;
+  // Les licornes apparaissent selon le temps de JEU (80 s au plus) : faire durer la partie côté
+  // serveur (pause, onglet laissé ouvert) ne doit pas permettre d'en déclarer davantage.
+  if (licornes > Math.min(elapsedSec, CONFIG.raceSeconds) / CONFIG.unicornMinGap + 1) return refused;
   const P = CONFIG.points;
   const davComplet = letters.length === 3;
   const score = Math.floor(distance * P.parPixel) + papillons * P.papillon + licornes * P.licorne
@@ -291,7 +333,7 @@ function computeScore(body, elapsedSec) {
 
 function leaderboard() {
   return Object.values(db.players)
-    .filter((p) => p.games > 0)
+    .filter((p) => p.games > 0 && !p.hidden)
     .sort((a, b) => b.best - a.best || a.bestAt - b.bestAt)
     // Classement : nom et photo Discord + score, rien d'autre
     .map((p, i) => ({ rank: i + 1, id: p.discordId, name: p.name, avatar: p.avatar, score: p.best }));

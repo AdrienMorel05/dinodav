@@ -254,6 +254,14 @@
     $('#end-board').innerHTML = '';
     $('#end-rank').textContent = 'Enregistrement du score…';
     $('#end-rank').className = 'muted';
+    // Easter egg « run licorne » : le score n'est pas envoyé, la partie ne compte pas
+    if (result.licorneRun) {
+      $('#end-title').textContent = '🦄 Run licorne ! 🦄';
+      $('#end-rank').textContent = 'Tu viens de jouer une run à 1 chance sur 4 096 ! Ce score ne compte pas au classement : '
+        + 'la seule récompense, c’est le bonheur d’avoir pu la jouer ✨';
+      $('#end-rank').className = 'accent';
+      return loadEndBoard(null);
+    }
     try {
       const d = await api('POST', `/api/games/${gameId}/finish`, {
         distance: result.distance, papillons: result.papillons,
