@@ -25,8 +25,8 @@ const CONFIG = {
   //   hide : retire le joueur du classement ; best : remet son meilleur score à cette valeur.
   corrections: [
     { id: 'retirer-davmom-admin', who: 'Davmom-admin', hide: true },
-    { id: 'benoit-12', who: 'Benoit', best: 12 },
-    { id: 'maxence-55204', who: 'Maxence', best: 55204 },
+    { id: 'benoit-12', who: 'Benoit Cornu', best: 12 },
+    { id: 'maxence-55204', who: 'Maxence Lafrenoy', best: 55204 },
   ],
 
   // Session
